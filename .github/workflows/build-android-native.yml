@@ -1,8 +1,9 @@
 name: Build Android Native APK with Rust
 
 on:
-  push:
-    branches: [ "main" ]
+  # Disabled auto-run on push for now; trigger manually via Actions tab
+  # push:
+  #   branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
