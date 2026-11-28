@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 
 // Configure Edge Runtime for Cloudflare Pages and Vercel Edge Functions
 export const runtime = "edge";
@@ -6,25 +6,45 @@ export const runtime = "edge";
 // Allow up to 60 seconds for long-running Server-Sent Events (SSE) AI report streaming
 export const maxDuration = 60;
 
-// Server-side target URL (defaults to localhost:7860 or external deployment)
-const BACKEND_URL = (
-  process.env.BACKEND_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://127.0.0.1:7860"
-).replace(/\/+$/, "");
+/**
+ * Resolve backend URL dynamically per request (direct process.env.* access for Next.js compiler).
+ */
+function getBackendUrl(): string {
+  const raw = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:7860";
+  return String(raw).replace(/\/+$/, "");
+}
 
-// Server-only API Key (NEVER exposed to client browser via NEXT_PUBLIC_)
-const SERVER_API_KEY = process.env.API_SECRET_KEY || process.env.BACKEND_API_KEY || "";
+/**
+ * Resolve server-only API key dynamically per request (never exposed to browser).
+ */
+function getServerApiKey(): string {
+  const raw = process.env.API_SECRET_KEY || process.env.BACKEND_API_KEY || "";
+  return String(raw)
+    .replace(/^["']|["']$/g, "")
+    .trim();
+}
+
+/**
+ * Redact accidental API keys, bearer tokens, or secret query parameters from logs and errors.
+ */
+function sanitizeError(msg: unknown): string {
+  if (!msg) return "";
+  return String(msg)
+    .replace(/AIza[0-9A-Za-z-_]{35}/g, "[REDACTED]")
+    .replace(/AQ\.[0-9A-Za-z-_]{20,}/g, "[REDACTED]")
+    .replace(/(?:key|apiKey|api_key|token|x-api-key)[=:]\s*["']?[^&\s"'}]+/gi, "key=[REDACTED]");
+}
 
 async function proxyRequest(
   req: NextRequest,
-  paramsPromise: Promise<{ path: string[] }>
+  paramsPromise: Promise<{ path: string[] }>,
 ): Promise<Response> {
   try {
-    const { path } = await paramsPromise;
+    const resolvedParams = await Promise.resolve(paramsPromise);
+    const path = resolvedParams?.path;
     const subpath = Array.isArray(path) ? path.join("/") : "";
     const reqUrl = new URL(req.url);
-    const targetUrl = `${BACKEND_URL}/${subpath}${reqUrl.search}`;
+    const targetUrl = `${getBackendUrl()}/${subpath}${reqUrl.search}`;
 
     const headers = new Headers();
     // Pass through relevant incoming headers
@@ -35,8 +55,9 @@ async function proxyRequest(
     if (accept) headers.set("accept", accept);
 
     // Invert client-side key exposure: inject secret securely on the server
-    if (SERVER_API_KEY) {
-      headers.set("X-API-Key", SERVER_API_KEY);
+    const serverApiKey = getServerApiKey();
+    if (serverApiKey) {
+      headers.set("X-API-Key", serverApiKey);
     }
 
     const init: RequestInit = {
@@ -45,9 +66,9 @@ async function proxyRequest(
     };
 
     if (req.method !== "GET" && req.method !== "HEAD") {
-      const bodyBytes = await req.arrayBuffer();
-      if (bodyBytes.byteLength > 0) {
-        init.body = Buffer.from(bodyBytes);
+      const bodyText = await req.text();
+      if (bodyText.length > 0) {
+        init.body = bodyText;
       }
     }
 
@@ -66,37 +87,37 @@ async function proxyRequest(
       responseHeaders.set("x-accel-buffering", xAccelBuffering);
     }
 
+    // Cache safe read-only GET city lookups at the edge with stale-while-revalidate
+    if (req.method === "GET" && backendRes.ok && subpath === "search_city") {
+      responseHeaders.set("cache-control", "public, s-maxage=3600, stale-while-revalidate=300");
+    }
+
     return new Response(backendRes.body, {
       status: backendRes.status,
       statusText: backendRes.statusText,
       headers: responseHeaders,
     });
-  } catch (err: any) {
-    console.error("Backend proxy error:", err);
+  } catch (err: unknown) {
+    const sanitized = sanitizeError(err instanceof Error ? err.message : String(err));
+    console.error("Backend proxy error:", sanitized);
     return new Response(
       JSON.stringify({
         detail: "Backend service unreachable via server proxy.",
-        error: err?.message || String(err),
+        error: sanitized,
       }),
       {
         status: 502,
         headers: { "content-type": "application/json" },
-      }
+      },
     );
   }
 }
 
-export async function GET(
-  req: NextRequest,
-  context: { params: Promise<{ path: string[] }> }
-) {
+export async function GET(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   return proxyRequest(req, context.params);
 }
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ path: string[] }> }
-) {
+export async function POST(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   return proxyRequest(req, context.params);
 }
 

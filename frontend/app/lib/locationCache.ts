@@ -44,9 +44,7 @@ export function setCachedLocation(loc: CachedLocation) {
   if (typeof window === "undefined" || !loc) return;
   try {
     localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(loc));
-    window.dispatchEvent(
-      new CustomEvent("vedic_location_changed", { detail: loc })
-    );
+    window.dispatchEvent(new CustomEvent("vedic_location_changed", { detail: loc }));
   } catch (e) {
     console.error("Error saving cached location:", e);
   }

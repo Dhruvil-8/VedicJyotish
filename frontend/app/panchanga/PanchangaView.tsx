@@ -1,37 +1,37 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
+  CalendarDays,
   Calendar as CalendarIcon,
-  Clock,
-  MapPin,
-  Search,
-  RefreshCw,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Sun,
-  Moon,
-  Sparkles,
-  Info,
-  Shield,
-  Layers,
-  Compass,
-  SlidersHorizontal,
-  X,
-  LayoutGrid,
+  Clock,
   Columns,
-  List,
-  Star,
-  Check,
-  CalendarDays,
+  Compass,
   Flame,
+  Info,
+  Layers,
+  LayoutGrid,
+  List,
+  MapPin,
+  Moon,
+  RefreshCw,
+  Search,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Sun,
+  X,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { calculateChart, calculateCalendar } from "../components/ui/api";
+import React, { useEffect, useMemo, useState } from "react";
 import { MuhurthaSection } from "../components/kundli/MuhurthaSection";
+import { calculateCalendar, calculateChart } from "../components/ui/api";
 import { useCitySearch } from "../hooks/useCitySearch";
 import { useToast } from "../hooks/useToast";
-import { getCachedLocation, setCachedLocation, CachedLocation } from "../lib/locationCache";
+import { CachedLocation, getCachedLocation, setCachedLocation } from "../lib/locationCache";
 
 // Classical 12 Hindu Months (Chaitradi Astronomical Order 0 to 11)
 const HINDU_MONTHS_CHAITRADI = [
@@ -174,7 +174,24 @@ export function getDayTithiDisplay(day: any, tradition: TraditionType) {
   const isShukla = day.paksha === "Shukla";
 
   if (tradition === "gujarat") {
-    const guNums = ["૦", "૧", "૨", "૩", "૪", "૫", "૬", "૭", "૮", "૯", "૧૦", "૧૧", "૧૨", "૧૩", "૧૪", "૧૫"];
+    const guNums = [
+      "૦",
+      "૧",
+      "૨",
+      "૩",
+      "૪",
+      "૫",
+      "૬",
+      "૭",
+      "૮",
+      "૯",
+      "૧૦",
+      "૧૧",
+      "૧૨",
+      "૧૩",
+      "૧૪",
+      "૧૫",
+    ];
     const pLabel = isShukla ? "સુદ" : "વદ";
     let specialName = "";
     if (tNum === 1) specialName = "એકમ";
@@ -201,7 +218,24 @@ export function getDayTithiDisplay(day: any, tradition: TraditionType) {
   }
 
   if (tradition === "north") {
-    const hiNums = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९", "१०", "११", "१२", "१३", "१४", "१५"];
+    const hiNums = [
+      "०",
+      "१",
+      "२",
+      "३",
+      "४",
+      "५",
+      "६",
+      "७",
+      "८",
+      "९",
+      "१०",
+      "११",
+      "१२",
+      "१३",
+      "१४",
+      "१५",
+    ];
     const pLabel = isShukla ? "शुक्ल" : "कृष्ण";
     let specialName = "";
     if (tNum === 1) specialName = "प्रतिपदा";
@@ -378,7 +412,7 @@ export default function PanchangaView() {
   const { results: panchangCityResults, setResults: setPanchangCityResults } = useCitySearch(
     panchangCityInput,
     selectedPanchangCity,
-    500
+    500,
   );
 
   // Live Timer Update
@@ -485,7 +519,7 @@ export default function PanchangaView() {
     targetYear: number = calYear,
     cityObj: any = selectedPanchangCity,
     targetMasaType: string = "regular",
-    targetIsAdhik: boolean = false
+    targetIsAdhik: boolean = false,
   ) => {
     if (!cityObj || typeof cityObj.lat !== "number" || typeof cityObj.lon !== "number") return;
     setCalendarLoading(true);
@@ -495,10 +529,10 @@ export default function PanchangaView() {
         targetTradition === "north"
           ? "north"
           : targetTradition === "gujarat"
-          ? "gujarat"
-          : targetTradition === "south"
-          ? "south"
-          : "amanta";
+            ? "gujarat"
+            : targetTradition === "south"
+              ? "south"
+              : "amanta";
       const viewModeParam = isEnglish ? "gregorian" : "lunar";
 
       const payload = {
@@ -539,7 +573,15 @@ export default function PanchangaView() {
       fetchMonthCalendar("english", undefined, calGregMonth, calYear, selectedPanchangCity);
     } else {
       // Find the Hindu month corresponding to the currently viewed Gregorian date
-      fetchMonthCalendar(newTradition, undefined, calGregMonth, calYear, selectedPanchangCity, "regular", false);
+      fetchMonthCalendar(
+        newTradition,
+        undefined,
+        calGregMonth,
+        calYear,
+        selectedPanchangCity,
+        "regular",
+        false,
+      );
     }
   };
 
@@ -558,14 +600,22 @@ export default function PanchangaView() {
       const available = calendarData?.available_masas;
       if (available && available.length > 0) {
         const currentIdx = available.findIndex(
-          (m: any) => m.index === selectedMasaIdx && (isAdhikSelected ? m.is_adhik : !m.is_adhik)
+          (m: any) => m.index === selectedMasaIdx && (isAdhikSelected ? m.is_adhik : !m.is_adhik),
         );
         if (currentIdx > 0) {
           const prev = available[currentIdx - 1];
           setSelectedMasaIdx(prev.index);
           setIsAdhikSelected(prev.is_adhik);
           setSelectedMasaType(prev.masa_type);
-          fetchMonthCalendar(traditionView, prev.index, calGregMonth, calYear, selectedPanchangCity, prev.masa_type, prev.is_adhik);
+          fetchMonthCalendar(
+            traditionView,
+            prev.index,
+            calGregMonth,
+            calYear,
+            selectedPanchangCity,
+            prev.masa_type,
+            prev.is_adhik,
+          );
         } else {
           const newY = calYear - 1;
           setCalYear(newY);
@@ -573,7 +623,15 @@ export default function PanchangaView() {
           setSelectedMasaIdx(lastMasa);
           setIsAdhikSelected(false);
           setSelectedMasaType("regular");
-          fetchMonthCalendar(traditionView, lastMasa, calGregMonth, newY, selectedPanchangCity, "regular", false);
+          fetchMonthCalendar(
+            traditionView,
+            lastMasa,
+            calGregMonth,
+            newY,
+            selectedPanchangCity,
+            "regular",
+            false,
+          );
         }
       } else {
         let newMasa = selectedMasaIdx - 1;
@@ -584,7 +642,15 @@ export default function PanchangaView() {
         }
         setSelectedMasaIdx(newMasa);
         setCalYear(newY);
-        fetchMonthCalendar(traditionView, newMasa, calGregMonth, newY, selectedPanchangCity, "regular", false);
+        fetchMonthCalendar(
+          traditionView,
+          newMasa,
+          calGregMonth,
+          newY,
+          selectedPanchangCity,
+          "regular",
+          false,
+        );
       }
     }
   };
@@ -604,14 +670,22 @@ export default function PanchangaView() {
       const available = calendarData?.available_masas;
       if (available && available.length > 0) {
         const currentIdx = available.findIndex(
-          (m: any) => m.index === selectedMasaIdx && (isAdhikSelected ? m.is_adhik : !m.is_adhik)
+          (m: any) => m.index === selectedMasaIdx && (isAdhikSelected ? m.is_adhik : !m.is_adhik),
         );
         if (currentIdx >= 0 && currentIdx < available.length - 1) {
           const next = available[currentIdx + 1];
           setSelectedMasaIdx(next.index);
           setIsAdhikSelected(next.is_adhik);
           setSelectedMasaType(next.masa_type);
-          fetchMonthCalendar(traditionView, next.index, calGregMonth, calYear, selectedPanchangCity, next.masa_type, next.is_adhik);
+          fetchMonthCalendar(
+            traditionView,
+            next.index,
+            calGregMonth,
+            calYear,
+            selectedPanchangCity,
+            next.masa_type,
+            next.is_adhik,
+          );
         } else {
           const newY = calYear + 1;
           setCalYear(newY);
@@ -619,7 +693,15 @@ export default function PanchangaView() {
           setSelectedMasaIdx(firstMasa);
           setIsAdhikSelected(false);
           setSelectedMasaType("regular");
-          fetchMonthCalendar(traditionView, firstMasa, calGregMonth, newY, selectedPanchangCity, "regular", false);
+          fetchMonthCalendar(
+            traditionView,
+            firstMasa,
+            calGregMonth,
+            newY,
+            selectedPanchangCity,
+            "regular",
+            false,
+          );
         }
       } else {
         let newMasa = selectedMasaIdx + 1;
@@ -630,7 +712,15 @@ export default function PanchangaView() {
         }
         setSelectedMasaIdx(newMasa);
         setCalYear(newY);
-        fetchMonthCalendar(traditionView, newMasa, calGregMonth, newY, selectedPanchangCity, "regular", false);
+        fetchMonthCalendar(
+          traditionView,
+          newMasa,
+          calGregMonth,
+          newY,
+          selectedPanchangCity,
+          "regular",
+          false,
+        );
       }
     }
   };
@@ -685,7 +775,8 @@ export default function PanchangaView() {
     if (isNaN(sH) || isNaN(sM)) return null;
 
     const sunriseMins = sH * 60 + sM;
-    const nowMins = currentTime.getHours() * 60 + currentTime.getMinutes() + currentTime.getSeconds() / 60;
+    const nowMins =
+      currentTime.getHours() * 60 + currentTime.getMinutes() + currentTime.getSeconds() / 60;
     let diffMins = nowMins - sunriseMins;
     if (diffMins < 0) diffMins += 1440;
 
@@ -695,7 +786,9 @@ export default function PanchangaView() {
     const vighati = Math.floor(remVighati) % 60;
     const vipal = Math.floor((remVighati - Math.floor(remVighati)) * 60) % 60;
 
-    const isDay = nowMins >= sunriseMins && nowMins < (panchangData.sunset ? parseTimeMins(panchangData.sunset) : 1110);
+    const isDay =
+      nowMins >= sunriseMins &&
+      nowMins < (panchangData.sunset ? parseTimeMins(panchangData.sunset) : 1110);
     const dayLen = panchangData.sunset ? parseTimeMins(panchangData.sunset) - sunriseMins : 720;
 
     let praharNum = 1;
@@ -748,7 +841,7 @@ export default function PanchangaView() {
     if (!startStr || !endStr) return false;
     const nowMins = currentTime.getHours() * 60 + currentTime.getMinutes();
     const sMins = parseTimeMins(startStr);
-    let eMins = parseTimeMins(endStr);
+    const eMins = parseTimeMins(endStr);
     if (eMins < sMins) {
       return nowMins >= sMins || nowMins < eMins;
     }
@@ -800,7 +893,8 @@ export default function PanchangaView() {
           Vedic Panchangam
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground font-serif max-w-2xl mx-auto px-2">
-          Traditional Hindu Lunisolar Calendar, Five Cosmic Limbs of Time, and Real-time Vedic Kaala Maana.
+          Traditional Hindu Lunisolar Calendar, Five Cosmic Limbs of Time, and Real-time Vedic Kaala
+          Maana.
         </p>
 
         {/* Responsive Segmented Mode Switcher */}
@@ -875,10 +969,13 @@ export default function PanchangaView() {
                 Elapsed Ishta Kala
               </span>
               <div className="font-heading text-lg sm:text-xl text-primary font-extrabold tracking-wider">
-                {liveVedicClock.ghati} <span className="text-[10px] font-normal text-muted-foreground">Gh</span>{" "}
-                {liveVedicClock.vighati} <span className="text-[10px] font-normal text-muted-foreground">Vigh</span>{" "}
+                {liveVedicClock.ghati}{" "}
+                <span className="text-[10px] font-normal text-muted-foreground">Gh</span>{" "}
+                {liveVedicClock.vighati}{" "}
+                <span className="text-[10px] font-normal text-muted-foreground">Vigh</span>{" "}
                 <span className="hidden sm:inline">
-                  {liveVedicClock.vipal} <span className="text-[10px] font-normal text-muted-foreground">Vip</span>
+                  {liveVedicClock.vipal}{" "}
+                  <span className="text-[10px] font-normal text-muted-foreground">Vip</span>
                 </span>
               </div>
               <p className="text-[8px] sm:text-[9px] text-muted-foreground font-serif">
@@ -1007,7 +1104,9 @@ export default function PanchangaView() {
                   {calendarData && (
                     <p className="text-[9px] sm:text-[10px] text-muted-foreground font-serif mt-0.5 truncate">
                       {calendarData.primary_ritu} | {calendarData.primary_ayana}
-                      {calendarData.primary_samvatsara ? ` | ${calendarData.primary_samvatsara}` : ""}
+                      {calendarData.primary_samvatsara
+                        ? ` | ${calendarData.primary_samvatsara}`
+                        : ""}
                     </p>
                   )}
                 </div>
@@ -1074,7 +1173,10 @@ export default function PanchangaView() {
                 <div className="flex items-center gap-1.5 truncate">
                   <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
                   <span className="truncate">
-                    Ref: <strong className="text-foreground">{selectedPanchangCity?.name || "New Delhi, India"}</strong>
+                    Ref:{" "}
+                    <strong className="text-foreground">
+                      {selectedPanchangCity?.name || "New Delhi, India"}
+                    </strong>
                   </span>
                 </div>
                 <span className="text-[8px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-heading shrink-0">
@@ -1090,7 +1192,13 @@ export default function PanchangaView() {
                     onChange={(e) => {
                       const m = parseInt(e.target.value, 10);
                       setCalGregMonth(m);
-                      fetchMonthCalendar(traditionView, selectedMasaIdx, m, calYear, selectedPanchangCity);
+                      fetchMonthCalendar(
+                        traditionView,
+                        selectedMasaIdx,
+                        m,
+                        calYear,
+                        selectedPanchangCity,
+                      );
                     }}
                     className="flex-1 sm:flex-initial bg-card/60 border border-border/40 text-foreground font-heading text-xs rounded-lg px-2.5 py-1.5 focus:border-primary outline-none cursor-pointer min-w-[120px]"
                   >
@@ -1102,7 +1210,7 @@ export default function PanchangaView() {
                   </select>
                 ) : (
                   <select
-                    value={`${selectedMasaIdx}_${isAdhikSelected ? "adhik" : (selectedMasaType === "nija" ? "nija" : "regular")}`}
+                    value={`${selectedMasaIdx}_${isAdhikSelected ? "adhik" : selectedMasaType === "nija" ? "nija" : "regular"}`}
                     onChange={(e) => {
                       const [mStr, typeStr] = e.target.value.split("_");
                       const m = parseInt(mStr, 10);
@@ -1110,55 +1218,61 @@ export default function PanchangaView() {
                       setSelectedMasaIdx(m);
                       setIsAdhikSelected(isAdhik);
                       setSelectedMasaType(typeStr);
-                      fetchMonthCalendar(traditionView, m, calGregMonth, calYear, selectedPanchangCity, typeStr, isAdhik);
+                      fetchMonthCalendar(
+                        traditionView,
+                        m,
+                        calGregMonth,
+                        calYear,
+                        selectedPanchangCity,
+                        typeStr,
+                        isAdhik,
+                      );
                     }}
                     className="flex-1 sm:flex-initial bg-card/60 border border-border/40 text-foreground font-heading text-xs rounded-lg px-2.5 py-1.5 focus:border-primary outline-none cursor-pointer min-w-[150px]"
                   >
-                    {calendarData?.available_masas && calendarData.available_masas.length > 0 ? (
-                      calendarData.available_masas.map((m: any, idx: number) => {
-                        const optVal = `${m.index}_${m.is_adhik ? "adhik" : (m.masa_type === "nija" ? "nija" : "regular")}`;
-                        const baseInfo = activeMonthList.find((b: any) => b.idx === m.index) || {
-                          gu: m.name,
-                          hi: m.name,
-                          sa: m.name,
-                        };
-                        let label = "";
-                        if (traditionView === "gujarat") {
-                          label = m.is_adhik
-                            ? `અધિક ${baseInfo.gu}`
-                            : m.masa_type === "nija"
-                            ? `નિજ ${baseInfo.gu}`
-                            : baseInfo.gu;
-                        } else if (traditionView === "north") {
-                          label = m.is_adhik
-                            ? `अधिक ${baseInfo.hi}`
-                            : m.masa_type === "nija"
-                            ? `शुद्ध ${baseInfo.hi}`
-                            : baseInfo.hi;
-                        } else {
-                          label = m.is_adhik
-                            ? `Adhika ${baseInfo.sa} Masa`
-                            : m.masa_type === "nija"
-                            ? `Nija ${baseInfo.sa} Masa`
-                            : `${baseInfo.sa} Masa`;
-                        }
-                        return (
-                          <option key={idx} value={optVal}>
-                            {label}
+                    {calendarData?.available_masas && calendarData.available_masas.length > 0
+                      ? calendarData.available_masas.map((m: any, idx: number) => {
+                          const optVal = `${m.index}_${m.is_adhik ? "adhik" : m.masa_type === "nija" ? "nija" : "regular"}`;
+                          const baseInfo = activeMonthList.find((b: any) => b.idx === m.index) || {
+                            gu: m.name,
+                            hi: m.name,
+                            sa: m.name,
+                          };
+                          let label = "";
+                          if (traditionView === "gujarat") {
+                            label = m.is_adhik
+                              ? `અધિક ${baseInfo.gu}`
+                              : m.masa_type === "nija"
+                                ? `નિજ ${baseInfo.gu}`
+                                : baseInfo.gu;
+                          } else if (traditionView === "north") {
+                            label = m.is_adhik
+                              ? `अधिक ${baseInfo.hi}`
+                              : m.masa_type === "nija"
+                                ? `शुद्ध ${baseInfo.hi}`
+                                : baseInfo.hi;
+                          } else {
+                            label = m.is_adhik
+                              ? `Adhika ${baseInfo.sa} Masa`
+                              : m.masa_type === "nija"
+                                ? `Nija ${baseInfo.sa} Masa`
+                                : `${baseInfo.sa} Masa`;
+                          }
+                          return (
+                            <option key={idx} value={optVal}>
+                              {label}
+                            </option>
+                          );
+                        })
+                      : activeMonthList.map((m) => (
+                          <option key={m.idx} value={`${m.idx}_regular`}>
+                            {traditionView === "gujarat"
+                              ? m.gu
+                              : traditionView === "north"
+                                ? m.hi
+                                : `${m.sa} Masa`}
                           </option>
-                        );
-                      })
-                    ) : (
-                      activeMonthList.map((m) => (
-                        <option key={m.idx} value={`${m.idx}_regular`}>
-                          {traditionView === "gujarat"
-                            ? m.gu
-                            : traditionView === "north"
-                            ? m.hi
-                            : `${m.sa} Masa`}
-                        </option>
-                      ))
-                    )}
+                        ))}
                   </select>
                 )}
 
@@ -1169,7 +1283,13 @@ export default function PanchangaView() {
                     const y = parseInt(e.target.value, 10);
                     if (!isNaN(y)) {
                       setCalYear(y);
-                      fetchMonthCalendar(traditionView, selectedMasaIdx, calGregMonth, y, selectedPanchangCity);
+                      fetchMonthCalendar(
+                        traditionView,
+                        selectedMasaIdx,
+                        calGregMonth,
+                        y,
+                        selectedPanchangCity,
+                      );
                     }
                   }}
                   className="w-16 sm:w-20 bg-card/60 border border-border/40 text-foreground font-heading text-xs rounded-lg px-2 py-1.5 focus:border-primary outline-none text-center"
@@ -1183,7 +1303,15 @@ export default function PanchangaView() {
                     const curM = now.getMonth() + 1;
                     setCalYear(curY);
                     setCalGregMonth(curM);
-                    fetchMonthCalendar(traditionView, undefined, curM, curY, selectedPanchangCity, "regular", false);
+                    fetchMonthCalendar(
+                      traditionView,
+                      undefined,
+                      curM,
+                      curY,
+                      selectedPanchangCity,
+                      "regular",
+                      false,
+                    );
                   }}
                   className="px-2.5 py-1.5 bg-card/40 border border-border/40 hover:bg-primary/10 text-primary text-xs font-heading rounded-lg transition-all cursor-pointer whitespace-nowrap"
                 >
@@ -1211,17 +1339,19 @@ export default function PanchangaView() {
                     {(traditionView === "gujarat"
                       ? GUJARATI_WEEKDAYS
                       : traditionView === "north"
-                      ? HINDI_WEEKDAYS
-                      : traditionView === "south"
-                      ? SOUTH_WEEKDAYS
-                      : ENGLISH_WEEKDAYS
+                        ? HINDI_WEEKDAYS
+                        : traditionView === "south"
+                          ? SOUTH_WEEKDAYS
+                          : ENGLISH_WEEKDAYS
                     ).map((d, i) => (
                       <div key={i} className="space-y-0.5">
                         <div className="font-heading text-[10px] sm:text-xs text-primary font-bold uppercase tracking-wider">
                           <span className="hidden sm:inline">{d.full}</span>
                           <span className="sm:hidden">{d.short}</span>
                         </div>
-                        <div className="text-[8px] sm:text-[9px] text-muted-foreground font-serif">{d.en}</div>
+                        <div className="text-[8px] sm:text-[9px] text-muted-foreground font-serif">
+                          {d.en}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1269,8 +1399,8 @@ export default function PanchangaView() {
                             isToday
                               ? "bg-primary/20 border-primary ring-2 ring-primary/50 shadow-md"
                               : isSelectedPreview
-                              ? "bg-card/80 border-primary/60 ring-1 ring-primary/30"
-                              : "bg-card/40 hover:bg-card/80 border-border/30 hover:border-primary/40 shadow-sm"
+                                ? "bg-card/80 border-primary/60 ring-1 ring-primary/30"
+                                : "bg-card/40 hover:bg-card/80 border-border/30 hover:border-primary/40 shadow-sm"
                           }`}
                         >
                           {/* Top Row: Left side = Hindu Tithi badge (or English day num), Right side = Gregorian Date in corner */}
@@ -1297,7 +1427,9 @@ export default function PanchangaView() {
                                   {/* Desktop: Sanskrit / Regional Label */}
                                   <span
                                     className={`hidden sm:inline font-heading text-xs truncate max-w-[85px] ${
-                                      isToday ? "text-primary font-extrabold" : "text-foreground font-bold"
+                                      isToday
+                                        ? "text-primary font-extrabold"
+                                        : "text-foreground font-bold"
                                     }`}
                                   >
                                     {tithiDisplay.badge}
@@ -1375,32 +1507,53 @@ export default function PanchangaView() {
                                 Pradosh Vrat
                               </span>
                             )}
-                            {day.festival && !day.is_purnima && !day.is_amavasya && !day.is_ekadashi && (
-                              <span className="block text-[8px] font-heading font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-800 border border-emerald-500/30 truncate">
-                                {day.festival}
-                              </span>
-                            )}
+                            {day.festival &&
+                              !day.is_purnima &&
+                              !day.is_amavasya &&
+                              !day.is_ekadashi && (
+                                <span className="block text-[8px] font-heading font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-800 border border-emerald-500/30 truncate">
+                                  {day.festival}
+                                </span>
+                              )}
                           </div>
 
                           {/* Mobile Bottom Indicator Dots */}
                           <div className="flex sm:hidden items-center gap-1 justify-end pt-1">
                             {day.is_adhika && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 ring-1 ring-rose-600" title="Adhik Masa" />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-rose-500 ring-1 ring-rose-600"
+                                title="Adhik Masa"
+                              />
                             )}
                             {day.is_sankranti && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-600 ring-1 ring-amber-700" title="Sankranti" />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-amber-600 ring-1 ring-amber-700"
+                                title="Sankranti"
+                              />
                             )}
                             {day.festival && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title={day.festival} />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-emerald-500"
+                                title={day.festival}
+                              />
                             )}
                             {day.is_ekadashi && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-purple-500" title="Ekadashi" />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-purple-500"
+                                title="Ekadashi"
+                              />
                             )}
                             {day.is_purnima && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 ring-1 ring-amber-600" title="Purnima" />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-amber-400 ring-1 ring-amber-600"
+                                title="Purnima"
+                              />
                             )}
                             {day.is_amavasya && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-900" title="Amavasya" />
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-slate-900"
+                                title="Amavasya"
+                              />
                             )}
                           </div>
                         </motion.div>
@@ -1431,12 +1584,20 @@ export default function PanchangaView() {
 
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="bg-card/40 p-2 rounded-lg border border-border/10">
-                          <span className="text-[9px] text-muted-foreground block font-heading">Nakshatra</span>
-                          <span className="font-semibold text-foreground">{selectedDayPreview.nakshatra_name}</span>
+                          <span className="text-[9px] text-muted-foreground block font-heading">
+                            Nakshatra
+                          </span>
+                          <span className="font-semibold text-foreground">
+                            {selectedDayPreview.nakshatra_name}
+                          </span>
                         </div>
                         <div className="bg-card/40 p-2 rounded-lg border border-border/10">
-                          <span className="text-[9px] text-muted-foreground block font-heading">Day (Vara)</span>
-                          <span className="font-semibold text-foreground">{selectedDayPreview.vara_sanskrit}</span>
+                          <span className="text-[9px] text-muted-foreground block font-heading">
+                            Day (Vara)
+                          </span>
+                          <span className="font-semibold text-foreground">
+                            {selectedDayPreview.vara_sanskrit}
+                          </span>
                         </div>
                       </div>
 
@@ -1492,15 +1653,15 @@ export default function PanchangaView() {
                           {traditionView === "gujarat"
                             ? "સુદ પક્ષ (શુક્લ પક્ષ)"
                             : traditionView === "north"
-                            ? "शुक्ल पक्ष (सुदी)"
-                            : "Shukla Paksha (Waxing)"}
+                              ? "शुक्ल पक्ष (सुदी)"
+                              : "Shukla Paksha (Waxing)"}
                         </h3>
                         <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
                           {traditionView === "gujarat"
                             ? "સુદ ૧ થી પૂનમ"
                             : traditionView === "north"
-                            ? "शुक्ल १ से पूर्णिमा"
-                            : "Tithi 1 to 15"}
+                              ? "शुक्ल १ से पूर्णिमा"
+                              : "Tithi 1 to 15"}
                         </span>
                       </div>
 
@@ -1541,7 +1702,8 @@ export default function PanchangaView() {
                                     )}
                                   </div>
                                   <span className="text-[10px] text-muted-foreground font-serif block truncate">
-                                    {getDayNakshatraDisplay(day.nakshatra_name, traditionView)} | {day.vara_sanskrit}
+                                    {getDayNakshatraDisplay(day.nakshatra_name, traditionView)} |{" "}
+                                    {day.vara_sanskrit}
                                   </span>
                                 </div>
                                 <div className="text-right shrink-0">
@@ -1551,11 +1713,21 @@ export default function PanchangaView() {
                                     </span>
                                   ) : day.is_purnima ? (
                                     <span className="font-heading text-[10px] font-bold text-amber-800 block">
-                                      {traditionView === "gujarat" ? "પૂનમ વ્રત" : traditionView === "north" ? "पूर्णिमा व्रत" : traditionView === "south" ? "Pourṇamī Vratam" : "Purnima Vrat"}
+                                      {traditionView === "gujarat"
+                                        ? "પૂનમ વ્રત"
+                                        : traditionView === "north"
+                                          ? "पूर्णिमा व्रत"
+                                          : traditionView === "south"
+                                            ? "Pourṇamī Vratam"
+                                            : "Purnima Vrat"}
                                     </span>
                                   ) : day.is_ekadashi ? (
                                     <span className="font-heading text-[10px] font-bold text-purple-800 block">
-                                      {traditionView === "gujarat" ? "અગિયારસ વ્રત" : traditionView === "north" ? "एकादशी व्रत" : "Ekadashi Vrat"}
+                                      {traditionView === "gujarat"
+                                        ? "અગિયારસ વ્રત"
+                                        : traditionView === "north"
+                                          ? "एकादशी व्रत"
+                                          : "Ekadashi Vrat"}
                                     </span>
                                   ) : null}
                                 </div>
@@ -1577,19 +1749,19 @@ export default function PanchangaView() {
                           {traditionView === "gujarat"
                             ? "વદ પક્ષ (કૃષ્ણ પક્ષ)"
                             : traditionView === "north"
-                            ? "कृष्ण पक्ष (बदी)"
-                            : traditionView === "south"
-                            ? "Bahula Pakṣa (Krishna)"
-                            : "Krishna Paksha (Waning)"}
+                              ? "कृष्ण पक्ष (बदी)"
+                              : traditionView === "south"
+                                ? "Bahula Pakṣa (Krishna)"
+                                : "Krishna Paksha (Waning)"}
                         </h3>
                         <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
                           {traditionView === "gujarat"
                             ? "વદ ૧ થી અમાસ"
                             : traditionView === "north"
-                            ? "कृष्ण १ से अमावस्या"
-                            : traditionView === "south"
-                            ? "Bahula 1 to Amāvāsyā"
-                            : "Tithi 16 to 30"}
+                              ? "कृष्ण १ से अमावस्या"
+                              : traditionView === "south"
+                                ? "Bahula 1 to Amāvāsyā"
+                                : "Tithi 16 to 30"}
                         </span>
                       </div>
 
@@ -1630,7 +1802,8 @@ export default function PanchangaView() {
                                     )}
                                   </div>
                                   <span className="text-[10px] text-muted-foreground font-serif block truncate">
-                                    {getDayNakshatraDisplay(day.nakshatra_name, traditionView)} | {day.vara_sanskrit}
+                                    {getDayNakshatraDisplay(day.nakshatra_name, traditionView)} |{" "}
+                                    {day.vara_sanskrit}
                                   </span>
                                 </div>
                                 <div className="text-right shrink-0">
@@ -1640,11 +1813,21 @@ export default function PanchangaView() {
                                     </span>
                                   ) : day.is_amavasya ? (
                                     <span className="font-heading text-[10px] font-bold text-slate-800 block">
-                                      {traditionView === "gujarat" ? "અમાસ / પિતૃ" : traditionView === "north" ? "अमावस्या / पितृ" : traditionView === "south" ? "Amāvāsyā / Tarpanam" : "Amavasya"}
+                                      {traditionView === "gujarat"
+                                        ? "અમાસ / પિતૃ"
+                                        : traditionView === "north"
+                                          ? "अमावस्या / पितृ"
+                                          : traditionView === "south"
+                                            ? "Amāvāsyā / Tarpanam"
+                                            : "Amavasya"}
                                     </span>
                                   ) : day.is_ekadashi ? (
                                     <span className="font-heading text-[10px] font-bold text-purple-800 block">
-                                      {traditionView === "gujarat" ? "અગિયારસ વ્રત" : traditionView === "north" ? "एकादशी व्रत" : "Ekadashi Vrat"}
+                                      {traditionView === "gujarat"
+                                        ? "અગિયારસ વ્રત"
+                                        : traditionView === "north"
+                                          ? "एकादशी व्रत"
+                                          : "Ekadashi Vrat"}
                                     </span>
                                   ) : null}
                                 </div>
@@ -1712,7 +1895,8 @@ export default function PanchangaView() {
                               )}
                             </div>
                             <div className="text-[10px] text-muted-foreground font-serif truncate">
-                              {getDayNakshatraDisplay(day.nakshatra_name, traditionView)} | {day.vara_sanskrit} | Sunrise: {day.sunrise}
+                              {getDayNakshatraDisplay(day.nakshatra_name, traditionView)} |{" "}
+                              {day.vara_sanskrit} | Sunrise: {day.sunrise}
                             </div>
                           </div>
                         </div>
@@ -1828,7 +2012,9 @@ export default function PanchangaView() {
                     <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-3 flex items-center gap-2.5 text-xs font-heading text-rose-800 dark:text-rose-200">
                       <span className="text-base">✨</span>
                       <div>
-                        <strong>Adhik Māsa (અધિક માસ / अधिक मास)</strong>: This day belongs to the intercalary lunar month. Special period dedicated to Purushottama worship, japa, and spiritual observances.
+                        <strong>Adhik Māsa (અધિક માસ / अधिक मास)</strong>: This day belongs to the
+                        intercalary lunar month. Special period dedicated to Purushottama worship,
+                        japa, and spiritual observances.
                       </div>
                     </div>
                   )}
@@ -1837,7 +2023,9 @@ export default function PanchangaView() {
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex items-center gap-2.5 text-xs font-heading text-amber-900 dark:text-amber-200">
                       <span className="text-base">☀️</span>
                       <div>
-                        <strong>Surya Saṅkrānti (सूर्य संक्रान्ति)</strong>: Solar transit ingress into new zodiac sign occurs today. Highly auspicious for daan, snaan, and surya arghya.
+                        <strong>Surya Saṅkrānti (सूर्य संक्रान्ति)</strong>: Solar transit ingress into
+                        new zodiac sign occurs today. Highly auspicious for daan, snaan, and surya
+                        arghya.
                       </div>
                     </div>
                   )}
@@ -2097,58 +2285,83 @@ export default function PanchangaView() {
               disabled={panchangLoading}
               className="w-full sm:w-auto px-6 py-2.5 bg-primary text-primary-foreground font-heading text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-primary/90 transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md"
             >
-              {panchangLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {panchangLoading ? (
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4" />
+              )}
               Calculate Vedic Panchang
             </button>
           </div>
 
           {/* Detailed Panchanga Output */}
-          {panchangData && (() => {
-            const varaName = panchangData.vara || "Monday";
-            const varaDisplay = panchangData.vaara?.sanskrit || VARA_SANSKRIT_MAP[varaName] || varaName;
-            const varaLord = panchangData.vara_lord || panchangData.vaara?.lord || VARA_LORD_MAP[varaName] || "Graha";
+          {panchangData &&
+            (() => {
+              const varaName = panchangData.vara || "Monday";
+              const varaDisplay =
+                panchangData.vaara?.sanskrit || VARA_SANSKRIT_MAP[varaName] || varaName;
+              const varaLord =
+                panchangData.vara_lord ||
+                panchangData.vaara?.lord ||
+                VARA_LORD_MAP[varaName] ||
+                "Graha";
 
-            const tithiProgress = panchangData.tithi?.progress != null
-              ? (panchangData.tithi.progress * 100)
-              : (panchangData.tithi?.progress_percent || 0);
+              const tithiProgress =
+                panchangData.tithi?.progress != null
+                  ? panchangData.tithi.progress * 100
+                  : panchangData.tithi?.progress_percent || 0;
 
-            const nakProgress = panchangData.nakshatra?.progress != null
-              ? (panchangData.nakshatra.progress * 100)
-              : (panchangData.nakshatra?.progress_percent || 0);
+              const nakProgress =
+                panchangData.nakshatra?.progress != null
+                  ? panchangData.nakshatra.progress * 100
+                  : panchangData.nakshatra?.progress_percent || 0;
 
-            const nakPada = panchangData.nakshatra?.pada || (panchangData.nakshatra?.progress != null ? Math.min(4, Math.floor(panchangData.nakshatra.progress * 4) + 1) : 1);
-            const nakLord = panchangData.nakshatra_lord || panchangData.nakshatra?.lord || "Graha";
+              const nakPada =
+                panchangData.nakshatra?.pada ||
+                (panchangData.nakshatra?.progress != null
+                  ? Math.min(4, Math.floor(panchangData.nakshatra.progress * 4) + 1)
+                  : 1);
+              const nakLord =
+                panchangData.nakshatra_lord || panchangData.nakshatra?.lord || "Graha";
 
-            const yogaProgress = panchangData.yoga?.progress != null
-              ? (panchangData.yoga.progress * 100)
-              : (panchangData.yoga?.progress_percent || 0);
-            const isYogaBenefic = panchangData.yoga?.benefic ?? !INAUSPICIOUS_YOGAS.has(panchangData.yoga?.name || "");
+              const yogaProgress =
+                panchangData.yoga?.progress != null
+                  ? panchangData.yoga.progress * 100
+                  : panchangData.yoga?.progress_percent || 0;
+              const isYogaBenefic =
+                panchangData.yoga?.benefic ??
+                !INAUSPICIOUS_YOGAS.has(panchangData.yoga?.name || "");
 
-            const karanaProgress = panchangData.karana?.progress != null
-              ? (panchangData.karana.progress * 100)
-              : (panchangData.karana?.progress_percent || 0);
-            const isFixedKarana = panchangData.karana?.is_fixed ?? FIXED_KARANAS.has(panchangData.karana?.name || "");
+              const karanaProgress =
+                panchangData.karana?.progress != null
+                  ? panchangData.karana.progress * 100
+                  : panchangData.karana?.progress_percent || 0;
+              const isFixedKarana =
+                panchangData.karana?.is_fixed ?? FIXED_KARANAS.has(panchangData.karana?.name || "");
 
-            const brahmaMuhurtaDisplay = panchangData.brahma_muhurta || panchangData.brahma_muhurat || "Pre-dawn";
-            const festivalDisplay = panchangData.festival || (panchangData.vrats && panchangData.vrats.length > 0 ? panchangData.vrats.join(" • ") : null);
+              const brahmaMuhurtaDisplay =
+                panchangData.brahma_muhurta || panchangData.brahma_muhurat || "Pre-dawn";
+              const festivalDisplay =
+                panchangData.festival ||
+                (panchangData.vrats && panchangData.vrats.length > 0
+                  ? panchangData.vrats.join(" • ")
+                  : null);
 
-            return (
-            <div className="space-y-4 sm:space-y-6">
-              {/* Active Hindu Festival / Vrat Banner */}
-              {festivalDisplay && (
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 text-xs sm:text-sm font-heading text-amber-800 dark:text-amber-200 shadow-sm animate-fadeIn">
-                  <div className="flex items-center gap-2.5">
-                    <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
-                    <div>
-                      <span className="text-[9px] uppercase tracking-wider text-muted-foreground block font-sans">
-                        Sacred Hindu Festival / Vrat
-                      </span>
-                      <span className="font-bold text-foreground">
-                        {festivalDisplay}
-                      </span>
-                    </div>
-                  </div>
-                  {/* Muhurtha button disabled per user request:
+              return (
+                <div className="space-y-4 sm:space-y-6">
+                  {/* Active Hindu Festival / Vrat Banner */}
+                  {festivalDisplay && (
+                    <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 text-xs sm:text-sm font-heading text-amber-800 dark:text-amber-200 shadow-sm animate-fadeIn">
+                      <div className="flex items-center gap-2.5">
+                        <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
+                        <div>
+                          <span className="text-[9px] uppercase tracking-wider text-muted-foreground block font-sans">
+                            Sacred Hindu Festival / Vrat
+                          </span>
+                          <span className="font-bold text-foreground">{festivalDisplay}</span>
+                        </div>
+                      </div>
+                      {/* Muhurtha button disabled per user request:
                   <button
                     type="button"
                     onClick={() => setActiveTab("muhurtha")}
@@ -2157,153 +2370,153 @@ export default function PanchangaView() {
                     Check Muhurtha →
                   </button>
                   */}
-                </div>
-              )}
+                    </div>
+                  )}
 
-              {/* 5 Cosmic Limbs Card */}
-              <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-4 sm:space-y-6">
-                <div className="flex items-center justify-between border-b border-primary/10 pb-3">
-                  <div>
-                    <span className="text-[9px] sm:text-[10px] font-heading text-secondary tracking-widest uppercase block">
-                      Five Cosmic Limbs
-                    </span>
-                    <h3 className="text-lg sm:text-xl font-heading text-primary font-bold">
-                      Pancha-Anga (पञ्च-अङ्ग)
-                    </h3>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs font-heading text-foreground font-semibold block">
-                      {varaDisplay}
-                    </span>
-                    <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
-                      Lord: {varaLord}
-                    </span>
-                  </div>
-                </div>
+                  {/* 5 Cosmic Limbs Card */}
+                  <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-4 sm:space-y-6">
+                    <div className="flex items-center justify-between border-b border-primary/10 pb-3">
+                      <div>
+                        <span className="text-[9px] sm:text-[10px] font-heading text-secondary tracking-widest uppercase block">
+                          Five Cosmic Limbs
+                        </span>
+                        <h3 className="text-lg sm:text-xl font-heading text-primary font-bold">
+                          Pancha-Anga (पञ्च-अङ्ग)
+                        </h3>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xs font-heading text-foreground font-semibold block">
+                          {varaDisplay}
+                        </span>
+                        <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
+                          Lord: {varaLord}
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                  {/* Tithi */}
-                  <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
-                        1. Tithi (Lunar Phase)
-                      </span>
-                      <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-primary/10 text-primary">
-                        {panchangData.paksha}
-                      </span>
-                    </div>
-                    <div className="font-heading text-sm sm:text-base text-primary font-bold">
-                      {panchangData.tithi?.name || "Tithi"}
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
-                        <span>Progress</span>
-                        <span>{tithiProgress.toFixed(1)}%</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                      {/* Tithi */}
+                      <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
+                            1. Tithi (Lunar Phase)
+                          </span>
+                          <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                            {panchangData.paksha}
+                          </span>
+                        </div>
+                        <div className="font-heading text-sm sm:text-base text-primary font-bold">
+                          {panchangData.tithi?.name || "Tithi"}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
+                            <span>Progress</span>
+                            <span>{tithiProgress.toFixed(1)}%</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary rounded-full transition-all duration-500"
+                              style={{ width: `${tithiProgress}%` }}
+                            />
+                          </div>
+                        </div>
                       </div>
-                      <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary rounded-full transition-all duration-500"
-                          style={{ width: `${tithiProgress}%` }}
-                        />
+
+                      {/* Nakshatra */}
+                      <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
+                            2. Nakshatra (Star)
+                          </span>
+                          <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-secondary/10 text-secondary">
+                            Pada {nakPada}
+                          </span>
+                        </div>
+                        <div className="font-heading text-sm sm:text-base text-secondary font-bold">
+                          {panchangData.nakshatra?.name || "Nakshatra"}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
+                            <span>Lord: {nakLord}</span>
+                            <span>{nakProgress.toFixed(1)}%</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-secondary rounded-full transition-all duration-500"
+                              style={{ width: `${nakProgress}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Yoga */}
+                      <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
+                            3. Yoga (Luni-Solar)
+                          </span>
+                          <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-card/80 text-muted-foreground">
+                            {isYogaBenefic ? "Auspicious" : "Caution"}
+                          </span>
+                        </div>
+                        <div className="font-heading text-sm sm:text-base text-foreground font-bold">
+                          {panchangData.yoga?.name || "Yoga"}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
+                            <span>Progress</span>
+                            <span>{yogaProgress.toFixed(1)}%</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-foreground/60 rounded-full transition-all duration-500"
+                              style={{ width: `${yogaProgress}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Karana */}
+                      <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
+                            4. Karana (Half-Tithi)
+                          </span>
+                          <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-card/80 text-muted-foreground">
+                            {isFixedKarana ? "Fixed" : "Movable"}
+                          </span>
+                        </div>
+                        <div className="font-heading text-sm sm:text-base text-foreground font-bold">
+                          {panchangData.karana?.name || "Karana"}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
+                            <span>Progress</span>
+                            <span>{karanaProgress.toFixed(1)}%</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-foreground/60 rounded-full transition-all duration-500"
+                              style={{ width: `${karanaProgress}%` }}
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Nakshatra */}
-                  <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
-                        2. Nakshatra (Star)
-                      </span>
-                      <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-secondary/10 text-secondary">
-                        Pada {nakPada}
-                      </span>
-                    </div>
-                    <div className="font-heading text-sm sm:text-base text-secondary font-bold">
-                      {panchangData.nakshatra?.name || "Nakshatra"}
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
-                        <span>Lord: {nakLord}</span>
-                        <span>{nakProgress.toFixed(1)}%</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-secondary rounded-full transition-all duration-500"
-                          style={{ width: `${nakProgress}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Yoga */}
-                  <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
-                        3. Yoga (Luni-Solar)
-                      </span>
-                      <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-card/80 text-muted-foreground">
-                        {isYogaBenefic ? "Auspicious" : "Caution"}
-                      </span>
-                    </div>
-                    <div className="font-heading text-sm sm:text-base text-foreground font-bold">
-                      {panchangData.yoga?.name || "Yoga"}
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
-                        <span>Progress</span>
-                        <span>{yogaProgress.toFixed(1)}%</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-foreground/60 rounded-full transition-all duration-500"
-                          style={{ width: `${yogaProgress}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Karana */}
-                  <div className="bg-card/40 p-3.5 sm:p-4 rounded-xl border border-border/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[9px] sm:text-[10px] text-muted-foreground font-heading uppercase">
-                        4. Karana (Half-Tithi)
-                      </span>
-                      <span className="text-[8px] sm:text-[9px] font-heading px-1.5 py-0.5 rounded bg-card/80 text-muted-foreground">
-                        {isFixedKarana ? "Fixed" : "Movable"}
-                      </span>
-                    </div>
-                    <div className="font-heading text-sm sm:text-base text-foreground font-bold">
-                      {panchangData.karana?.name || "Karana"}
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[9px] sm:text-[10px] text-muted-foreground">
-                        <span>Progress</span>
-                        <span>{karanaProgress.toFixed(1)}%</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-foreground/60 rounded-full transition-all duration-500"
-                          style={{ width: `${karanaProgress}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Auspicious & Inauspicious Timings */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                {/* Auspicious Muhurtas */}
-                <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-3 sm:space-y-4">
-                  <div className="flex items-center justify-between border-b border-primary/10 pb-3">
-                    <div className="flex items-center gap-2">
-                      <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
-                      <h3 className="font-heading text-sm sm:text-base text-primary font-bold">
-                        Auspicious Timings (शुभ मुहूर्त)
-                      </h3>
-                    </div>
-                    {/* Muhurtha shortcut disabled per user request:
+                  {/* Auspicious & Inauspicious Timings */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                    {/* Auspicious Muhurtas */}
+                    <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-3 sm:space-y-4">
+                      <div className="flex items-center justify-between border-b border-primary/10 pb-3">
+                        <div className="flex items-center gap-2">
+                          <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
+                          <h3 className="font-heading text-sm sm:text-base text-primary font-bold">
+                            Auspicious Timings (शुभ मुहूर्त)
+                          </h3>
+                        </div>
+                        {/* Muhurtha shortcut disabled per user request:
                     <button
                       type="button"
                       onClick={() => setActiveTab("muhurtha")}
@@ -2312,368 +2525,370 @@ export default function PanchangaView() {
                       Muhurtha Engine →
                     </button>
                     */}
-                  </div>
-                  <div className="space-y-2.5 sm:space-y-3">
-                    <div className="bg-primary/5 p-3 rounded-xl border border-primary/20 flex items-center justify-between">
-                      <div>
-                        <span className="font-heading text-xs font-bold text-primary block">
-                          Abhijit Muhurat
-                        </span>
-                        <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
-                          Best for vital inaugurations & travel
-                        </span>
                       </div>
-                      <span className="font-heading text-xs font-bold text-foreground bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
-                        {panchangData.abhijit_muhurat || "Midday"}
-                      </span>
-                    </div>
+                      <div className="space-y-2.5 sm:space-y-3">
+                        <div className="bg-primary/5 p-3 rounded-xl border border-primary/20 flex items-center justify-between">
+                          <div>
+                            <span className="font-heading text-xs font-bold text-primary block">
+                              Abhijit Muhurat
+                            </span>
+                            <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
+                              Best for vital inaugurations & travel
+                            </span>
+                          </div>
+                          <span className="font-heading text-xs font-bold text-foreground bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
+                            {panchangData.abhijit_muhurat || "Midday"}
+                          </span>
+                        </div>
 
-                    <div className="bg-primary/5 p-3 rounded-xl border border-primary/20 flex items-center justify-between">
-                      <div>
-                        <span className="font-heading text-xs font-bold text-primary block">
-                          Brahma Muhurat
-                        </span>
-                        <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
-                          Best for meditation & study
-                        </span>
+                        <div className="bg-primary/5 p-3 rounded-xl border border-primary/20 flex items-center justify-between">
+                          <div>
+                            <span className="font-heading text-xs font-bold text-primary block">
+                              Brahma Muhurat
+                            </span>
+                            <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
+                              Best for meditation & study
+                            </span>
+                          </div>
+                          <span className="font-heading text-xs font-bold text-foreground bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
+                            {brahmaMuhurtaDisplay}
+                          </span>
+                        </div>
                       </div>
-                      <span className="font-heading text-xs font-bold text-foreground bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
-                        {brahmaMuhurtaDisplay}
-                      </span>
                     </div>
-                  </div>
-                </div>
 
-                {/* Inauspicious Kaalas */}
-                <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-3 sm:space-y-4">
-                  <div className="flex items-center gap-2 border-b border-destructive/20 pb-3">
-                    <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-destructive" />
-                    <h3 className="font-heading text-sm sm:text-base text-destructive font-bold">
-                      Inauspicious Timings (अशुभ काल)
-                    </h3>
-                  </div>
-                  <div className="space-y-2.5 sm:space-y-3">
-                    <div className="bg-destructive/5 p-3 rounded-xl border border-destructive/20 flex items-center justify-between">
-                      <div>
-                        <span className="font-heading text-xs font-bold text-destructive block">
-                          Rahu Kaal
-                        </span>
-                        <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
-                          Avoid starting new ventures
-                        </span>
+                    {/* Inauspicious Kaalas */}
+                    <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-3 sm:space-y-4">
+                      <div className="flex items-center gap-2 border-b border-destructive/20 pb-3">
+                        <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-destructive" />
+                        <h3 className="font-heading text-sm sm:text-base text-destructive font-bold">
+                          Inauspicious Timings (अशुभ काल)
+                        </h3>
                       </div>
-                      <span className="font-heading text-xs font-bold text-destructive bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
-                        {panchangData.rahu_kaal || "Not Recommended"}
-                      </span>
-                    </div>
+                      <div className="space-y-2.5 sm:space-y-3">
+                        <div className="bg-destructive/5 p-3 rounded-xl border border-destructive/20 flex items-center justify-between">
+                          <div>
+                            <span className="font-heading text-xs font-bold text-destructive block">
+                              Rahu Kaal
+                            </span>
+                            <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
+                              Avoid starting new ventures
+                            </span>
+                          </div>
+                          <span className="font-heading text-xs font-bold text-destructive bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
+                            {panchangData.rahu_kaal || "Not Recommended"}
+                          </span>
+                        </div>
 
-                    <div className="bg-destructive/5 p-3 rounded-xl border border-destructive/20 flex items-center justify-between">
-                      <div>
-                        <span className="font-heading text-xs font-bold text-destructive block">
-                          Yama Ganda
-                        </span>
-                        <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
-                          Cautionary window ruled by Ketu
-                        </span>
+                        <div className="bg-destructive/5 p-3 rounded-xl border border-destructive/20 flex items-center justify-between">
+                          <div>
+                            <span className="font-heading text-xs font-bold text-destructive block">
+                              Yama Ganda
+                            </span>
+                            <span className="text-[9px] sm:text-[10px] text-muted-foreground font-serif">
+                              Cautionary window ruled by Ketu
+                            </span>
+                          </div>
+                          <span className="font-heading text-xs font-bold text-destructive bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
+                            {panchangData.yama_ganda || "Caution"}
+                          </span>
+                        </div>
                       </div>
-                      <span className="font-heading text-xs font-bold text-destructive bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
-                        {panchangData.yama_ganda || "Caution"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 24-Hour Choghadiya Timings */}
-              {(panchangData.choghadiya || panchangData.choghadiya_night) && (
-                <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-4 sm:space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-primary/10 pb-3 gap-2">
-                    <div>
-                      <span className="text-[9px] sm:text-[10px] font-heading text-secondary tracking-widest uppercase block">
-                        24-Hour Time Division
-                      </span>
-                      <h3 className="text-lg sm:text-xl font-heading text-primary font-bold">
-                        Choghadiya Timings (चौघड़िया)
-                      </h3>
-                    </div>
-
-                    {/* Mobile Day/Night Tab Switcher */}
-                    <div className="md:hidden grid grid-cols-2 p-1 bg-card/50 rounded-xl border border-border/30 text-xs font-heading">
-                      <button
-                        type="button"
-                        onClick={() => setChoghadiyaTab("day")}
-                        className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                          choghadiyaTab === "day"
-                            ? "bg-primary text-primary-foreground font-bold shadow-sm"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        <Sun className="w-3.5 h-3.5" /> Day
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setChoghadiyaTab("night")}
-                        className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                          choghadiyaTab === "night"
-                            ? "bg-secondary text-secondary-foreground font-bold shadow-sm"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        <Moon className="w-3.5 h-3.5" /> Night
-                      </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                    {/* Daytime Choghadiya */}
-                    <div
-                      className={`space-y-3 ${
-                        choghadiyaTab === "day" ? "block" : "hidden md:block"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 text-xs font-heading text-primary font-bold uppercase tracking-wider">
-                        <Sun className="w-4 h-4" /> Daytime (Sunrise to Sunset)
+                  {/* 24-Hour Choghadiya Timings */}
+                  {(panchangData.choghadiya || panchangData.choghadiya_night) && (
+                    <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-4 sm:space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-primary/10 pb-3 gap-2">
+                        <div>
+                          <span className="text-[9px] sm:text-[10px] font-heading text-secondary tracking-widest uppercase block">
+                            24-Hour Time Division
+                          </span>
+                          <h3 className="text-lg sm:text-xl font-heading text-primary font-bold">
+                            Choghadiya Timings (चौघड़िया)
+                          </h3>
+                        </div>
+
+                        {/* Mobile Day/Night Tab Switcher */}
+                        <div className="md:hidden grid grid-cols-2 p-1 bg-card/50 rounded-xl border border-border/30 text-xs font-heading">
+                          <button
+                            type="button"
+                            onClick={() => setChoghadiyaTab("day")}
+                            className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                              choghadiyaTab === "day"
+                                ? "bg-primary text-primary-foreground font-bold shadow-sm"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <Sun className="w-3.5 h-3.5" /> Day
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setChoghadiyaTab("night")}
+                            className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                              choghadiyaTab === "night"
+                                ? "bg-secondary text-secondary-foreground font-bold shadow-sm"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <Moon className="w-3.5 h-3.5" /> Night
+                          </button>
+                        </div>
                       </div>
-                      <div className="space-y-1.5">
-                        {panchangData.choghadiya?.map((c: any, i: number) => {
-                          const isGood = c.nature === "Auspicious";
-                          const isActive = isTimeSlotActive(c.start, c.end);
-                          return (
-                            <div
-                              key={i}
-                              className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
-                                isActive
-                                  ? "bg-primary/20 border-primary ring-2 ring-primary/50 shadow-md"
-                                  : isGood
-                                  ? "bg-primary/10 border-primary/30"
-                                  : "bg-card/40 border-border/20"
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span
-                                  className={`font-heading font-bold truncate ${
-                                    isGood ? "text-primary" : "text-foreground"
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                        {/* Daytime Choghadiya */}
+                        <div
+                          className={`space-y-3 ${
+                            choghadiyaTab === "day" ? "block" : "hidden md:block"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 text-xs font-heading text-primary font-bold uppercase tracking-wider">
+                            <Sun className="w-4 h-4" /> Daytime (Sunrise to Sunset)
+                          </div>
+                          <div className="space-y-1.5">
+                            {panchangData.choghadiya?.map((c: any, i: number) => {
+                              const isGood = c.nature === "Auspicious";
+                              const isActive = isTimeSlotActive(c.start, c.end);
+                              return (
+                                <div
+                                  key={i}
+                                  className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
+                                    isActive
+                                      ? "bg-primary/20 border-primary ring-2 ring-primary/50 shadow-md"
+                                      : isGood
+                                        ? "bg-primary/10 border-primary/30"
+                                        : "bg-card/40 border-border/20"
                                   }`}
                                 >
-                                  {c.name}
-                                </span>
-                                <span
-                                  className={`text-[8px] sm:text-[9px] px-1.5 py-0.2 rounded font-heading shrink-0 ${
-                                    isGood ? "bg-primary/20 text-primary" : "bg-card/80 text-muted-foreground"
-                                  }`}
-                                >
-                                  {c.nature}
-                                </span>
-                                {isActive && (
-                                  <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground uppercase animate-pulse">
-                                    Now
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span
+                                      className={`font-heading font-bold truncate ${
+                                        isGood ? "text-primary" : "text-foreground"
+                                      }`}
+                                    >
+                                      {c.name}
+                                    </span>
+                                    <span
+                                      className={`text-[8px] sm:text-[9px] px-1.5 py-0.2 rounded font-heading shrink-0 ${
+                                        isGood
+                                          ? "bg-primary/20 text-primary"
+                                          : "bg-card/80 text-muted-foreground"
+                                      }`}
+                                    >
+                                      {c.nature}
+                                    </span>
+                                    {isActive && (
+                                      <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground uppercase animate-pulse">
+                                        Now
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
+                                    {c.start} - {c.end}
                                   </span>
-                                )}
-                              </div>
-                              <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
-                                {c.start} - {c.end}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
 
-                    {/* Nighttime Choghadiya */}
-                    <div
-                      className={`space-y-3 ${
-                        choghadiyaTab === "night" ? "block" : "hidden md:block"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 text-xs font-heading text-secondary font-bold uppercase tracking-wider">
-                        <Moon className="w-4 h-4" /> Nighttime (Sunset to Sunrise)
-                      </div>
-                      <div className="space-y-1.5">
-                        {panchangData.choghadiya_night?.map((c: any, i: number) => {
-                          const isGood = c.nature === "Auspicious";
-                          const isActive = isTimeSlotActive(c.start, c.end);
-                          return (
-                            <div
-                              key={i}
-                              className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
-                                isActive
-                                  ? "bg-secondary/20 border-secondary ring-2 ring-secondary/50 shadow-md"
-                                  : isGood
-                                  ? "bg-secondary/10 border-secondary/30"
-                                  : "bg-card/40 border-border/20"
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span
-                                  className={`font-heading font-bold truncate ${
-                                    isGood ? "text-secondary" : "text-foreground"
+                        {/* Nighttime Choghadiya */}
+                        <div
+                          className={`space-y-3 ${
+                            choghadiyaTab === "night" ? "block" : "hidden md:block"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 text-xs font-heading text-secondary font-bold uppercase tracking-wider">
+                            <Moon className="w-4 h-4" /> Nighttime (Sunset to Sunrise)
+                          </div>
+                          <div className="space-y-1.5">
+                            {panchangData.choghadiya_night?.map((c: any, i: number) => {
+                              const isGood = c.nature === "Auspicious";
+                              const isActive = isTimeSlotActive(c.start, c.end);
+                              return (
+                                <div
+                                  key={i}
+                                  className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
+                                    isActive
+                                      ? "bg-secondary/20 border-secondary ring-2 ring-secondary/50 shadow-md"
+                                      : isGood
+                                        ? "bg-secondary/10 border-secondary/30"
+                                        : "bg-card/40 border-border/20"
                                   }`}
                                 >
-                                  {c.name}
-                                </span>
-                                <span
-                                  className={`text-[8px] sm:text-[9px] px-1.5 py-0.2 rounded font-heading shrink-0 ${
-                                    isGood ? "bg-secondary/20 text-secondary" : "bg-card/80 text-muted-foreground"
-                                  }`}
-                                >
-                                  {c.nature}
-                                </span>
-                                {isActive && (
-                                  <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-secondary text-secondary-foreground uppercase animate-pulse">
-                                    Now
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span
+                                      className={`font-heading font-bold truncate ${
+                                        isGood ? "text-secondary" : "text-foreground"
+                                      }`}
+                                    >
+                                      {c.name}
+                                    </span>
+                                    <span
+                                      className={`text-[8px] sm:text-[9px] px-1.5 py-0.2 rounded font-heading shrink-0 ${
+                                        isGood
+                                          ? "bg-secondary/20 text-secondary"
+                                          : "bg-card/80 text-muted-foreground"
+                                      }`}
+                                    >
+                                      {c.nature}
+                                    </span>
+                                    {isActive && (
+                                      <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-secondary text-secondary-foreground uppercase animate-pulse">
+                                        Now
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
+                                    {c.start} - {c.end}
                                   </span>
-                                )}
-                              </div>
-                              <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
-                                {c.start} - {c.end}
-                              </span>
-                            </div>
-                          );
-                        })}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
+
+                  {/* 24-Hour Planetary Horas */}
+                  {(panchangData.horas_day || panchangData.horas_night) && (
+                    <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-4 sm:space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-primary/10 pb-3 gap-2">
+                        <div>
+                          <span className="text-[9px] sm:text-[10px] font-heading text-secondary tracking-widest uppercase block">
+                            24-Hour Planetary Hours
+                          </span>
+                          <h3 className="text-lg sm:text-xl font-heading text-primary font-bold">
+                            Planetary Horas (होरा चक्र)
+                          </h3>
+                        </div>
+
+                        {/* Mobile Day/Night Tab Switcher */}
+                        <div className="md:hidden grid grid-cols-2 p-1 bg-card/50 rounded-xl border border-border/30 text-xs font-heading">
+                          <button
+                            type="button"
+                            onClick={() => setHoraTab("day")}
+                            className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                              horaTab === "day"
+                                ? "bg-primary text-primary-foreground font-bold shadow-sm"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <Sun className="w-3.5 h-3.5" /> Day Horas
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setHoraTab("night")}
+                            className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                              horaTab === "night"
+                                ? "bg-secondary text-secondary-foreground font-bold shadow-sm"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <Moon className="w-3.5 h-3.5" /> Night Horas
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                        {/* Day Horas */}
+                        <div
+                          className={`space-y-3 ${horaTab === "day" ? "block" : "hidden md:block"}`}
+                        >
+                          <div className="flex items-center gap-2 text-xs font-heading text-primary font-bold uppercase tracking-wider">
+                            <Sun className="w-4 h-4" /> Daytime Planetary Horas (1 to 12)
+                          </div>
+                          <div className="space-y-1.5">
+                            {panchangData.horas_day?.map((h: any, i: number) => {
+                              const isActive = isTimeSlotActive(h.start, h.end);
+                              return (
+                                <div
+                                  key={i}
+                                  className={`p-2 sm:p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
+                                    isActive
+                                      ? "bg-primary/20 border-primary ring-2 ring-primary/50 shadow-md"
+                                      : "bg-card/40 border-border/20"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-[9px] sm:text-[10px] font-mono text-muted-foreground w-4 sm:w-5 shrink-0">
+                                      #{h.hora_num}
+                                    </span>
+                                    <span className="font-heading font-bold text-foreground truncate">
+                                      {h.planet} Hora
+                                    </span>
+                                    <span className="text-[8px] sm:text-[9px] text-muted-foreground font-serif shrink-0">
+                                      ({h.nature})
+                                    </span>
+                                    {isActive && (
+                                      <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground uppercase animate-pulse">
+                                        Now
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
+                                    {h.start} - {h.end}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Night Horas */}
+                        <div
+                          className={`space-y-3 ${
+                            horaTab === "night" ? "block" : "hidden md:block"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 text-xs font-heading text-secondary font-bold uppercase tracking-wider">
+                            <Moon className="w-4 h-4" /> Nighttime Planetary Horas (13 to 24)
+                          </div>
+                          <div className="space-y-1.5">
+                            {panchangData.horas_night?.map((h: any, i: number) => {
+                              const isActive = isTimeSlotActive(h.start, h.end);
+                              return (
+                                <div
+                                  key={i}
+                                  className={`p-2 sm:p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
+                                    isActive
+                                      ? "bg-secondary/20 border-secondary ring-2 ring-secondary/50 shadow-md"
+                                      : "bg-card/40 border-border/20"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-[9px] sm:text-[10px] font-mono text-muted-foreground w-4 sm:w-5 shrink-0">
+                                      #{h.hora_num}
+                                    </span>
+                                    <span className="font-heading font-bold text-foreground truncate">
+                                      {h.planet} Hora
+                                    </span>
+                                    <span className="text-[8px] sm:text-[9px] text-muted-foreground font-serif shrink-0">
+                                      ({h.nature})
+                                    </span>
+                                    {isActive && (
+                                      <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-secondary text-secondary-foreground uppercase animate-pulse">
+                                        Now
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
+                                    {h.start} - {h.end}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-
-              {/* 24-Hour Planetary Horas */}
-              {(panchangData.horas_day || panchangData.horas_night) && (
-                <div className="glass-parchment p-4 sm:p-6 rounded-2xl vedic-border shadow-xl space-y-4 sm:space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-primary/10 pb-3 gap-2">
-                    <div>
-                      <span className="text-[9px] sm:text-[10px] font-heading text-secondary tracking-widest uppercase block">
-                        24-Hour Planetary Hours
-                      </span>
-                      <h3 className="text-lg sm:text-xl font-heading text-primary font-bold">
-                        Planetary Horas (होरा चक्र)
-                      </h3>
-                    </div>
-
-                    {/* Mobile Day/Night Tab Switcher */}
-                    <div className="md:hidden grid grid-cols-2 p-1 bg-card/50 rounded-xl border border-border/30 text-xs font-heading">
-                      <button
-                        type="button"
-                        onClick={() => setHoraTab("day")}
-                        className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                          horaTab === "day"
-                            ? "bg-primary text-primary-foreground font-bold shadow-sm"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        <Sun className="w-3.5 h-3.5" /> Day Horas
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setHoraTab("night")}
-                        className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                          horaTab === "night"
-                            ? "bg-secondary text-secondary-foreground font-bold shadow-sm"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        <Moon className="w-3.5 h-3.5" /> Night Horas
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                    {/* Day Horas */}
-                    <div
-                      className={`space-y-3 ${
-                        horaTab === "day" ? "block" : "hidden md:block"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 text-xs font-heading text-primary font-bold uppercase tracking-wider">
-                        <Sun className="w-4 h-4" /> Daytime Planetary Horas (1 to 12)
-                      </div>
-                      <div className="space-y-1.5">
-                        {panchangData.horas_day?.map((h: any, i: number) => {
-                          const isActive = isTimeSlotActive(h.start, h.end);
-                          return (
-                            <div
-                              key={i}
-                              className={`p-2 sm:p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
-                                isActive
-                                  ? "bg-primary/20 border-primary ring-2 ring-primary/50 shadow-md"
-                                  : "bg-card/40 border-border/20"
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-[9px] sm:text-[10px] font-mono text-muted-foreground w-4 sm:w-5 shrink-0">
-                                  #{h.hora_num}
-                                </span>
-                                <span className="font-heading font-bold text-foreground truncate">
-                                  {h.planet} Hora
-                                </span>
-                                <span className="text-[8px] sm:text-[9px] text-muted-foreground font-serif shrink-0">
-                                  ({h.nature})
-                                </span>
-                                {isActive && (
-                                  <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-primary text-primary-foreground uppercase animate-pulse">
-                                    Now
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
-                                {h.start} - {h.end}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Night Horas */}
-                    <div
-                      className={`space-y-3 ${
-                        horaTab === "night" ? "block" : "hidden md:block"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 text-xs font-heading text-secondary font-bold uppercase tracking-wider">
-                        <Moon className="w-4 h-4" /> Nighttime Planetary Horas (13 to 24)
-                      </div>
-                      <div className="space-y-1.5">
-                        {panchangData.horas_night?.map((h: any, i: number) => {
-                          const isActive = isTimeSlotActive(h.start, h.end);
-                          return (
-                            <div
-                              key={i}
-                              className={`p-2 sm:p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
-                                isActive
-                                  ? "bg-secondary/20 border-secondary ring-2 ring-secondary/50 shadow-md"
-                                  : "bg-card/40 border-border/20"
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-[9px] sm:text-[10px] font-mono text-muted-foreground w-4 sm:w-5 shrink-0">
-                                  #{h.hora_num}
-                                </span>
-                                <span className="font-heading font-bold text-foreground truncate">
-                                  {h.planet} Hora
-                                </span>
-                                <span className="text-[8px] sm:text-[9px] text-muted-foreground font-serif shrink-0">
-                                  ({h.nature})
-                                </span>
-                                {isActive && (
-                                  <span className="text-[7px] font-heading font-extrabold px-1.5 py-0.2 rounded-full bg-secondary text-secondary-foreground uppercase animate-pulse">
-                                    Now
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-muted-foreground font-mono text-[10px] sm:text-[11px] shrink-0">
-                                {h.start} - {h.end}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })()}
+              );
+            })()}
         </div>
       )}
 

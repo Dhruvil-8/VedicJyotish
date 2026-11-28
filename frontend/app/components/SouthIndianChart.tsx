@@ -1,7 +1,7 @@
 "use client";
 
+import { type ClassValue, clsx } from "clsx";
 import React, { useState } from "react";
-import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 function cn(...inputs: ClassValue[]) {
@@ -41,9 +41,18 @@ interface SouthIndianChartProps {
 }
 
 const SIGNS_ORDER = [
-  "Aries", "Taurus", "Gemini", "Cancer",
-  "Leo", "Virgo", "Libra", "Scorpio",
-  "Sagittarius", "Capricorn", "Aquarius", "Pisces"
+  "Aries",
+  "Taurus",
+  "Gemini",
+  "Cancer",
+  "Leo",
+  "Virgo",
+  "Libra",
+  "Scorpio",
+  "Sagittarius",
+  "Capricorn",
+  "Aquarius",
+  "Pisces",
 ];
 
 const SIGN_SANSKRIT: Record<string, string> = {
@@ -79,8 +88,15 @@ const SOUTH_SIGN_GRID_COORDS: Record<string, { col: number; row: number }> = {
 };
 
 const PLANET_SYMBOLS: Record<string, string> = {
-  Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me",
-  Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke"
+  Sun: "Su",
+  Moon: "Mo",
+  Mars: "Ma",
+  Mercury: "Me",
+  Jupiter: "Ju",
+  Venus: "Ve",
+  Saturn: "Sa",
+  Rahu: "Ra",
+  Ketu: "Ke",
 };
 
 export default function SouthIndianChart({
@@ -119,7 +135,10 @@ export default function SouthIndianChart({
         {/* Render 12 Fixed Sign Cells */}
         {SIGNS_ORDER.map((signName) => {
           const { col, row } = SOUTH_SIGN_GRID_COORDS[signName];
-          const { houseNumber, planets } = signDetailsMap[signName] || { houseNumber: 1, planets: [] };
+          const { houseNumber, planets } = signDetailsMap[signName] || {
+            houseNumber: 1,
+            planets: [],
+          };
           const isAscendant = signName === ascendantSign;
           const isHovered = hoveredSign === signName;
 
@@ -138,14 +157,19 @@ export default function SouthIndianChart({
               onClick={() => onSelectHouse?.(houseNumber, signName, planets)}
               className={cn(
                 "p-1.5 sm:p-2.5 border border-border/30 flex flex-col justify-between cursor-pointer transition-all relative overflow-hidden",
-                isAscendant ? "bg-primary/15 border-primary/60 shadow-inner" : "bg-card/40 hover:bg-primary/5",
-                isHovered && "ring-1 ring-primary/50 bg-primary/10"
+                isAscendant
+                  ? "bg-primary/15 border-primary/60 shadow-inner"
+                  : "bg-card/40 hover:bg-primary/5",
+                isHovered && "ring-1 ring-primary/50 bg-primary/10",
               )}
             >
               {/* Header: Sign Name & House Number */}
               <div className="flex items-center justify-between text-[10px] sm:text-xs">
                 <span className="font-heading font-semibold text-foreground/80 truncate">
-                  {signName.slice(0, 3)} <span className="text-[8px] text-muted-foreground font-serif">({SIGN_SANSKRIT[signName]})</span>
+                  {signName.slice(0, 3)}{" "}
+                  <span className="text-[8px] text-muted-foreground font-serif">
+                    ({SIGN_SANSKRIT[signName]})
+                  </span>
                 </span>
 
                 {isAscendant ? (
@@ -153,9 +177,7 @@ export default function SouthIndianChart({
                     ASC / H1
                   </span>
                 ) : (
-                  <span className="text-[9px] text-muted-foreground font-mono">
-                    H{houseNumber}
-                  </span>
+                  <span className="text-[9px] text-muted-foreground font-mono">H{houseNumber}</span>
                 )}
               </div>
 
@@ -176,19 +198,28 @@ export default function SouthIndianChart({
                       }}
                       className={cn(
                         "inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-heading font-bold transition-all shadow-xs cursor-pointer",
-                        pName === "Jupiter" ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30" :
-                        pName === "Venus" ? "bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-500/30" :
-                        pName === "Mars" ? "bg-red-500/20 text-red-700 dark:text-red-300 border border-red-500/30" :
-                        pName === "Saturn" ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30" :
-                        pName === "Mercury" ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30" :
-                        pName === "Sun" ? "bg-orange-500/20 text-orange-700 dark:text-orange-300 border border-orange-500/30" :
-                        pName === "Moon" ? "bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/30" :
-                        "bg-primary/20 text-primary border border-primary/30"
+                        pName === "Jupiter"
+                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                          : pName === "Venus"
+                            ? "bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-500/30"
+                            : pName === "Mars"
+                              ? "bg-red-500/20 text-red-700 dark:text-red-300 border border-red-500/30"
+                              : pName === "Saturn"
+                                ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"
+                                : pName === "Mercury"
+                                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                                  : pName === "Sun"
+                                    ? "bg-orange-500/20 text-orange-700 dark:text-orange-300 border border-orange-500/30"
+                                    : pName === "Moon"
+                                      ? "bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/30"
+                                      : "bg-primary/20 text-primary border border-primary/30",
                       )}
                     >
                       <span>{sym}</span>
                       {deg && <span className="text-[7px] font-mono opacity-80">{deg}</span>}
-                      {isRetro && <span className="text-[7px] text-destructive font-black">(R)</span>}
+                      {isRetro && (
+                        <span className="text-[7px] text-destructive font-black">(R)</span>
+                      )}
                     </span>
                   );
                 })}

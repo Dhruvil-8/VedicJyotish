@@ -1,7 +1,7 @@
-import React from "react";
 import { redirect } from "next/navigation";
-import AppShell from "../components/layout/AppShell";
+import React from "react";
 import MatchingTab from "../components/kundli/MatchingTab";
+import AppShell from "../components/layout/AppShell";
 
 export const metadata = {
   title: "Kundali Milan & Compatibility Matching | Vedic Jyotish",

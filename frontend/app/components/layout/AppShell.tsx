@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import {
-  Menu, User, Clock, BookOpen, AlertTriangle, ExternalLink,
-} from "lucide-react";
+import { AlertTriangle, BookOpen, Clock, ExternalLink, Menu, User } from "lucide-react";
+import type React from "react";
+import { useEffect, useState } from "react";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -19,8 +18,7 @@ export default function AppShell({ children, isDashboard = false }: AppShellProp
     if (typeof window !== "undefined") {
       setPathname(window.location.pathname || "/");
       const isLocal =
-        window.location.hostname === "localhost" ||
-        window.location.hostname === "127.0.0.1";
+        window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
       if (!isLocal && sessionStorage.getItem("vj_disclaimer_accepted") !== "true") {
         setShowDisclaimer(true);
       }
@@ -85,9 +83,7 @@ export default function AppShell({ children, isDashboard = false }: AppShellProp
           {/* Header */}
           <div className="flex items-center justify-between border-b border-primary/10 pb-4">
             <div className="flex items-center gap-2">
-              <span className="font-heading text-base font-bold text-primary">
-                Vedic Jyotish
-              </span>
+              <span className="font-heading text-base font-bold text-primary">Vedic Jyotish</span>
             </div>
             <button
               type="button"
@@ -151,8 +147,8 @@ export default function AppShell({ children, isDashboard = false }: AppShellProp
                 <div className="flex gap-3">
                   <span className="text-amber-500 text-base mt-0.5">✦</span>
                   <p>
-                    <strong>Gemini Processing:</strong> Computed chart parameters are sent to
-                    Google Gemini to write your readings.
+                    <strong>Gemini Processing:</strong> Computed chart parameters are sent to Google
+                    Gemini to write your readings.
                   </p>
                 </div>
               </div>
@@ -180,16 +176,19 @@ export default function AppShell({ children, isDashboard = false }: AppShellProp
         </div>
       )}
 
-      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 md:pb-12 ${isDashboard ? "pt-16 md:pt-12" : "pt-20 md:pt-12"}`}>
+      <div
+        className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 md:pb-12 ${isDashboard ? "pt-16 md:pt-12" : "pt-20 md:pt-12"}`}
+      >
         {/* Header */}
-        <header className={`text-center ${isDashboard ? "hidden md:block mb-8 md:mb-12" : "mb-12"}`}>
+        <header
+          className={`text-center ${isDashboard ? "hidden md:block mb-8 md:mb-12" : "mb-12"}`}
+        >
           <div className="inline-block">
             <h1 className="text-2xl sm:text-4xl md:text-6xl font-heading gold-glow mb-2">
               Vedic Jyotish
             </h1>
             <div className="flex items-center justify-center gap-4 text-secondary/80 font-serif tracking-[0.2em] uppercase text-xs md:text-sm">
-              <span className="h-px w-8 bg-secondary/30" />
-              ॥ ॐ गं गणपतये नमः ॥
+              <span className="h-px w-8 bg-secondary/30" />॥ ॐ गं गणपतये नमः ॥
               <span className="h-px w-8 bg-secondary/30" />
             </div>
           </div>

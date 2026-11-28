@@ -1,7 +1,7 @@
 "use client";
 
+import { type ClassValue, clsx } from "clsx";
 import React, { useState } from "react";
-import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 function cn(...inputs: ClassValue[]) {
@@ -57,27 +57,44 @@ const HOUSE_CENTERS = [
 
 const SIGN_POSITIONS = [
   { x: 50, y: 20 }, // H1  — top center
-  { x: 25, y: 8 },  // H2  — top-left
-  { x: 8, y: 25 },  // H3  — left-top
+  { x: 25, y: 8 }, // H2  — top-left
+  { x: 8, y: 25 }, // H3  — left-top
   { x: 20, y: 50 }, // H4  — left center
-  { x: 8, y: 75 },  // H5  — left-bottom
+  { x: 8, y: 75 }, // H5  — left-bottom
   { x: 25, y: 92 }, // H6  — bottom-left
   { x: 50, y: 80 }, // H7  — bottom center
   { x: 75, y: 92 }, // H8  — bottom-right
   { x: 92, y: 75 }, // H9  — right-bottom
   { x: 80, y: 50 }, // H10 — right center
   { x: 92, y: 25 }, // H11 — right-top
-  { x: 75, y: 8 },  // H12 — top-right
+  { x: 75, y: 8 }, // H12 — top-right
 ];
 
 const SIGNS_LIST = [
-  "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-  "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
+  "Aries",
+  "Taurus",
+  "Gemini",
+  "Cancer",
+  "Leo",
+  "Virgo",
+  "Libra",
+  "Scorpio",
+  "Sagittarius",
+  "Capricorn",
+  "Aquarius",
+  "Pisces",
 ];
 
 const PLANET_SYMBOLS: Record<string, string> = {
-  Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me",
-  Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke"
+  Sun: "Su",
+  Moon: "Mo",
+  Mars: "Ma",
+  Mercury: "Me",
+  Jupiter: "Ju",
+  Venus: "Ve",
+  Saturn: "Sa",
+  Rahu: "Ra",
+  Ketu: "Ke",
 };
 
 function NorthIndianChart({
@@ -125,7 +142,7 @@ function NorthIndianChart({
                   onSelectPlanet(
                     typeof p === "object" ? p : { name: p, sign: houseSign, house: houseIndex + 1 },
                     houseIndex + 1,
-                    houseSign
+                    houseSign,
                   );
                 } else if (onSelectHouse) {
                   onSelectHouse(houseIndex + 1, houseSign, planets);
@@ -135,10 +152,11 @@ function NorthIndianChart({
                 "font-bold transition-all hover:scale-125 cursor-pointer",
                 isRetro && "fill-amber-500 underline font-extrabold",
                 isCombust && "fill-rose-500 opacity-90",
-                !isRetro && !isCombust && "fill-foreground hover:fill-primary"
+                !isRetro && !isCombust && "fill-foreground hover:fill-primary",
               )}
             >
-              {symbol}{i < planets.length - 1 ? " " : ""}
+              {symbol}
+              {i < planets.length - 1 ? " " : ""}
             </tspan>
           );
         })}
@@ -180,7 +198,15 @@ function NorthIndianChart({
           <line x1="50" y1="100" x2="100" y2="50" strokeWidth="0.8" />
           <line x1="100" y1="50" x2="50" y2="0" strokeWidth="0.8" />
 
-          <rect x="0" y="0" width="100" height="100" fill="none" strokeWidth="1" className="stroke-primary/20" />
+          <rect
+            x="0"
+            y="0"
+            width="100"
+            height="100"
+            fill="none"
+            strokeWidth="1"
+            className="stroke-primary/20"
+          />
 
           {/* Interactive House Nodes */}
           {HOUSE_CENTERS.map((pos, i) => {
@@ -216,7 +242,7 @@ function NorthIndianChart({
                   dominantBaseline="middle"
                   className={cn(
                     "font-heading text-[4.5px] font-bold transition-colors",
-                    isHovered ? "fill-secondary font-extrabold scale-110" : "fill-primary"
+                    isHovered ? "fill-secondary font-extrabold scale-110" : "fill-primary",
                   )}
                 >
                   {houseSignNum}

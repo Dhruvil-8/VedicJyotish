@@ -1,9 +1,9 @@
 "use client";
 
+import { motion } from "framer-motion";
+import { BookOpen, Compass, ExternalLink } from "lucide-react";
 import React from "react";
 import AppShell from "../components/layout/AppShell";
-import { BookOpen, Compass, ExternalLink } from "lucide-react";
-import { motion } from "framer-motion";
 
 export default function RelatedSitesPage() {
   return (
@@ -40,7 +40,8 @@ export default function RelatedSitesPage() {
                       Dharma Pragya
                     </h4>
                     <p className="text-xs text-muted-foreground font-serif mt-1">
-                      An interactive platform offering deep insights, Q&A, and wisdom on Sanatan Dharma.
+                      An interactive platform offering deep insights, Q&A, and wisdom on Sanatan
+                      Dharma.
                     </p>
                   </div>
                 </div>

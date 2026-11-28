@@ -4,8 +4,8 @@ const isClient = typeof window !== "undefined";
 // and ensuring zero secrets are committed or exposed in public client bundles.
 // Direct connection can still be opted into explicitly via NEXT_PUBLIC_DIRECT_API_URL if ever needed.
 const RAW_API_BASE = isClient
-  ? (process.env.NEXT_PUBLIC_DIRECT_API_URL || "/api/backend")
-  : (process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:7860");
+  ? process.env.NEXT_PUBLIC_DIRECT_API_URL || "/api/backend"
+  : process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:7860";
 const API_BASE = RAW_API_BASE.replace(/\/+$/, "");
 
 const getHeaders = (extraHeaders: Record<string, string> = {}) => {
@@ -39,7 +39,7 @@ export const sanitizeChartForAi = (value: any): any => {
     return Object.fromEntries(
       Object.entries(value)
         .filter(([key]) => !SENSITIVE_CHART_KEYS.has(key.toLowerCase()))
-        .map(([key, nestedValue]) => [key, sanitizeChartForAi(nestedValue)])
+        .map(([key, nestedValue]) => [key, sanitizeChartForAi(nestedValue)]),
     );
   }
 
@@ -79,7 +79,7 @@ async function readSSEStream(
   response: Response,
   onChunk: (text: string) => void,
   onDone?: () => void,
-  onError?: (msg: string) => void
+  onError?: (msg: string) => void,
 ) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("No response body");
@@ -92,14 +92,16 @@ async function readSSEStream(
     if (done) break;
 
     buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
+    const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() || "";
 
     for (const line of lines) {
       const cleanLine = line.trim();
-      if (!cleanLine.startsWith("data: ")) continue;
+      if (!cleanLine.startsWith("data:")) continue;
+      const jsonStr = cleanLine.slice(5).trim();
+      if (!jsonStr || jsonStr === "[DONE]") continue;
       try {
-        const payload = JSON.parse(cleanLine.slice(6));
+        const payload = JSON.parse(jsonStr);
         if (payload.text) {
           onChunk(payload.text);
         } else if (payload.done) {
@@ -114,13 +116,17 @@ async function readSSEStream(
   }
 
   // Flush remaining buffer if present
-  if (buffer.trim().startsWith("data: ")) {
-    try {
-      const payload = JSON.parse(buffer.trim().slice(6));
-      if (payload.text) onChunk(payload.text);
-      else if (payload.done) onDone?.();
-      else if (payload.error) onError?.(payload.error);
-    } catch {}
+  const remaining = buffer.trim();
+  if (remaining.startsWith("data:")) {
+    const jsonStr = remaining.slice(5).trim();
+    if (jsonStr && jsonStr !== "[DONE]") {
+      try {
+        const payload = JSON.parse(jsonStr);
+        if (payload.text) onChunk(payload.text);
+        else if (payload.done) onDone?.();
+        else if (payload.error) onError?.(payload.error);
+      } catch {}
+    }
   }
 }
 
@@ -128,7 +134,7 @@ export const generateReportStream = async (
   payload: any,
   onChunk: (text: string) => void,
   onDone?: () => void,
-  onError?: (msg: string) => void
+  onError?: (msg: string) => void,
 ) => {
   const aiPayload = sanitizeChartForAi(payload);
   const res = await fetch(`${API_BASE}/generate_report`, {
@@ -156,7 +162,7 @@ export const chatWithAstrologerStream = async (
   payload: any,
   onChunk: (text: string) => void,
   onDone?: () => void,
-  onError?: (msg: string) => void
+  onError?: (msg: string) => void,
 ) => {
   const aiPayload = {
     ...payload,
@@ -311,7 +317,3 @@ export const calculateMuhurtha = async (payload: MuhurthaRequest): Promise<Muhur
   }
   return res.json();
 };
-
-
-
-

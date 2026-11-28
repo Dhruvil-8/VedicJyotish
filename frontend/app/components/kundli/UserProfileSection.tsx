@@ -1,48 +1,49 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
 import {
-  Sparkles,
-  Flame,
-  Mountain,
-  Wind,
-  Droplets,
-  Compass,
-  Clock,
+  Award,
+  Bookmark,
+  BookOpen,
+  Briefcase,
   ChevronDown,
   ChevronUp,
-  Bookmark,
-  Plus,
-  Trash2,
-  RefreshCw,
-  Zap,
-  Target,
-  Heart,
-  Award,
-  Crown,
-  GraduationCap,
-  Briefcase,
-  ShieldCheck,
-  BookOpen,
-  Moon,
-  Sun,
+  Clock,
   Coins,
-  ShieldAlert,
+  Compass,
+  Crown,
+  Droplets,
+  Flame,
+  GraduationCap,
+  Heart,
+  Moon,
+  Mountain,
   Plane,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Target,
+  Trash2,
+  Wind,
+  Zap,
 } from "lucide-react";
-import DashaTimeline from "../DashaTimeline";
-import { chatWithAstrologerStream } from "../ui/api";
+import type React from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useToast } from "../../hooks/useToast";
-import { MuhurthaSection } from "./MuhurthaSection";
-import { AyurvedaSection } from "./AyurvedaSection";
-import { VedicGreetingBanner } from "./VedicGreetingBanner";
 import {
   ASCENDANT_INTERPRETATIONS,
-  MOON_SIGN_INTERPRETATIONS,
-  SUN_HOUSE_INTERPRETATIONS,
   generateLifeTimelinePhases,
   LifeTimelinePhase,
+  MOON_SIGN_INTERPRETATIONS,
+  SUN_HOUSE_INTERPRETATIONS,
 } from "../../lib/vedicInterpretations";
+import DashaTimeline from "../DashaTimeline";
+import { chatWithAstrologerStream } from "../ui/api";
+import { AyurvedaSection } from "./AyurvedaSection";
+import { MuhurthaSection } from "./MuhurthaSection";
+import { VedicGreetingBanner } from "./VedicGreetingBanner";
 
 // --- 27 NAKSHATRAS ENRICHED VEDIC ARCHETYPES ---
 interface NakshatraMeta {
@@ -54,33 +55,196 @@ interface NakshatraMeta {
 }
 
 const NAKSHATRA_DATA: Record<string, NakshatraMeta> = {
-  Ashwini: { lord: "Ketu", element: "Earth", guna: "Rajasic Sattva", archetype: "The Pioneering Healer", essence: "spontaneous initiative, rapid vitality, and swift problem-solving" },
-  Bharani: { lord: "Venus", element: "Earth", guna: "Rajasic Tamas", archetype: "The Transformative Bearer", essence: "great psychological endurance, creative gestation, and guiding transitions" },
-  Krittika: { lord: "Sun", element: "Fire", guna: "Rajasic Rajas", archetype: "The Piercing Purifier", essence: "incisive intellectual discernment, fiery courage, and unwavering integrity" },
-  Rohini: { lord: "Moon", element: "Earth", guna: "Rajasic Tamas", archetype: "The Magnetic Creator", essence: "artistic manifestation, fertile emotional abundance, and serene charm" },
-  Mrigashira: { lord: "Mars", element: "Earth", guna: "Rajasic Tamas", archetype: "The Inquisitive Seeker", essence: "perpetual curiosity, sharp analytical searching, and mental agility" },
-  Ardra: { lord: "Rahu", element: "Water", guna: "Rajasic Tamas", archetype: "The Storm Alchemist", essence: "transforming emotional intensity into profound clarity and breakthroughs" },
-  Punarvasu: { lord: "Jupiter", element: "Water", guna: "Rajasic Sattva", archetype: "The Restorer of Light", essence: "resilience, philosophical optimism, and maternal nourishment" },
-  Pushya: { lord: "Saturn", element: "Water", guna: "Rajasic Tamas", archetype: "The Supreme Nourisher", essence: "unconditional mentorship, spiritual nourishment, and steadfast duty" },
-  Ashlesha: { lord: "Mercury", element: "Water", guna: "Rajasic Sattva", archetype: "The Mystic Intuitive", essence: "penetrating psychological perception, strategic caution, and esoteric depth" },
-  Magha: { lord: "Ketu", element: "Fire", guna: "Tamasic Rajas", archetype: "The Sovereign Legacy", essence: "ancestral pride, authoritative dignity, and upholding enduring traditions" },
-  "Purva Phalguni": { lord: "Venus", element: "Fire", guna: "Tamasic Rajas", archetype: "The Celebrator of Life", essence: "relational warmth, creative leisure, social magnetism, and generous joy" },
-  "Uttara Phalguni": { lord: "Sun", element: "Fire", guna: "Tamasic Sattva", archetype: "The Honorable Patron", essence: "steadfast loyalty, philanthropic duty, and principled alliances" },
-  Hasta: { lord: "Moon", element: "Fire", guna: "Tamasic Rajas", archetype: "The Golden Craftsman", essence: "mastery of detail, healing dexterity, and practical commercial acumen" },
-  Chitra: { lord: "Mars", element: "Fire", guna: "Tamasic Tamas", archetype: "The Master Designer", essence: "aesthetic brilliance, structural elegance, and visionary creativity" },
-  Swati: { lord: "Rahu", element: "Fire", guna: "Tamasic Rajas", archetype: "The Independent Innovator", essence: "freedom of movement, diplomatic agility, and unconventional growth" },
-  Vishakha: { lord: "Jupiter", element: "Fire", guna: "Tamasic Sattva", archetype: "The Focused Victor", essence: "single-pointed determination, triumphant perseverance, and purposeful ambition" },
-  Anuradha: { lord: "Saturn", element: "Water", guna: "Tamasic Tamas", archetype: "The Devoted Catalyst", essence: "unwavering fellowship, organizational loyalty, and deep devotional focus" },
-  Jyeshtha: { lord: "Mercury", element: "Air", guna: "Tamasic Sattva", archetype: "The Elder Guardian", essence: "protective seniority, sharp mental defense, and courageous mastery" },
-  Mula: { lord: "Ketu", element: "Air", guna: "Sattvic Rajas", archetype: "The Radical Investigator", essence: "rooting out illusions, core inquiry, and transformative truth-seeking" },
-  "Purva Ashadha": { lord: "Venus", element: "Water", guna: "Sattvic Rajas", archetype: "The Invincible Visionary", essence: "unshakeable philosophical conviction, emotional invincibility, and the power of discerning truth from illusion" },
-  "Uttara Ashadha": { lord: "Sun", element: "Earth", guna: "Sattvic Sattva", archetype: "The Righteous Statesman", essence: "universal principles, enduring integrity, and unassailable ethical victory" },
-  Shravana: { lord: "Moon", element: "Air", guna: "Sattvic Rajas", archetype: "The Deep Listener", essence: "receptive contemplation, oral tradition, scholarship, and quiet wisdom" },
-  Dhanishta: { lord: "Mars", element: "Ether", guna: "Sattvic Tamas", archetype: "The Resonant Sovereign", essence: "rhythmic harmony, material abundance, expressive gifts, and leadership" },
-  Shatabhisha: { lord: "Rahu", element: "Ether", guna: "Sattvic Tamas", archetype: "The Cosmic Healer", essence: "esoteric sciences, solitary meditation, holistic healing, and piercing veiled truths" },
-  "Purva Bhadrapada": { lord: "Jupiter", element: "Ether", guna: "Sattvic Sattva", archetype: "The Cosmic Transformer", essence: "intense spiritual focus, transformative fire, and courageous ideals" },
-  "Uttara Bhadrapada": { lord: "Saturn", element: "Water", guna: "Sattvic Tamas", archetype: "The Serene Sage", essence: "profound emotional stability, compassionate wisdom, and contemplative peace" },
-  Revati: { lord: "Mercury", element: "Water", guna: "Sattvic Sattva", archetype: "The Compassionate Guide", essence: "gentle guidance, boundless empathy, traveler protection, and soulful completion" },
+  Ashwini: {
+    lord: "Ketu",
+    element: "Earth",
+    guna: "Rajasic Sattva",
+    archetype: "The Pioneering Healer",
+    essence: "spontaneous initiative, rapid vitality, and swift problem-solving",
+  },
+  Bharani: {
+    lord: "Venus",
+    element: "Earth",
+    guna: "Rajasic Tamas",
+    archetype: "The Transformative Bearer",
+    essence: "great psychological endurance, creative gestation, and guiding transitions",
+  },
+  Krittika: {
+    lord: "Sun",
+    element: "Fire",
+    guna: "Rajasic Rajas",
+    archetype: "The Piercing Purifier",
+    essence: "incisive intellectual discernment, fiery courage, and unwavering integrity",
+  },
+  Rohini: {
+    lord: "Moon",
+    element: "Earth",
+    guna: "Rajasic Tamas",
+    archetype: "The Magnetic Creator",
+    essence: "artistic manifestation, fertile emotional abundance, and serene charm",
+  },
+  Mrigashira: {
+    lord: "Mars",
+    element: "Earth",
+    guna: "Rajasic Tamas",
+    archetype: "The Inquisitive Seeker",
+    essence: "perpetual curiosity, sharp analytical searching, and mental agility",
+  },
+  Ardra: {
+    lord: "Rahu",
+    element: "Water",
+    guna: "Rajasic Tamas",
+    archetype: "The Storm Alchemist",
+    essence: "transforming emotional intensity into profound clarity and breakthroughs",
+  },
+  Punarvasu: {
+    lord: "Jupiter",
+    element: "Water",
+    guna: "Rajasic Sattva",
+    archetype: "The Restorer of Light",
+    essence: "resilience, philosophical optimism, and maternal nourishment",
+  },
+  Pushya: {
+    lord: "Saturn",
+    element: "Water",
+    guna: "Rajasic Tamas",
+    archetype: "The Supreme Nourisher",
+    essence: "unconditional mentorship, spiritual nourishment, and steadfast duty",
+  },
+  Ashlesha: {
+    lord: "Mercury",
+    element: "Water",
+    guna: "Rajasic Sattva",
+    archetype: "The Mystic Intuitive",
+    essence: "penetrating psychological perception, strategic caution, and esoteric depth",
+  },
+  Magha: {
+    lord: "Ketu",
+    element: "Fire",
+    guna: "Tamasic Rajas",
+    archetype: "The Sovereign Legacy",
+    essence: "ancestral pride, authoritative dignity, and upholding enduring traditions",
+  },
+  "Purva Phalguni": {
+    lord: "Venus",
+    element: "Fire",
+    guna: "Tamasic Rajas",
+    archetype: "The Celebrator of Life",
+    essence: "relational warmth, creative leisure, social magnetism, and generous joy",
+  },
+  "Uttara Phalguni": {
+    lord: "Sun",
+    element: "Fire",
+    guna: "Tamasic Sattva",
+    archetype: "The Honorable Patron",
+    essence: "steadfast loyalty, philanthropic duty, and principled alliances",
+  },
+  Hasta: {
+    lord: "Moon",
+    element: "Fire",
+    guna: "Tamasic Rajas",
+    archetype: "The Golden Craftsman",
+    essence: "mastery of detail, healing dexterity, and practical commercial acumen",
+  },
+  Chitra: {
+    lord: "Mars",
+    element: "Fire",
+    guna: "Tamasic Tamas",
+    archetype: "The Master Designer",
+    essence: "aesthetic brilliance, structural elegance, and visionary creativity",
+  },
+  Swati: {
+    lord: "Rahu",
+    element: "Fire",
+    guna: "Tamasic Rajas",
+    archetype: "The Independent Innovator",
+    essence: "freedom of movement, diplomatic agility, and unconventional growth",
+  },
+  Vishakha: {
+    lord: "Jupiter",
+    element: "Fire",
+    guna: "Tamasic Sattva",
+    archetype: "The Focused Victor",
+    essence: "single-pointed determination, triumphant perseverance, and purposeful ambition",
+  },
+  Anuradha: {
+    lord: "Saturn",
+    element: "Water",
+    guna: "Tamasic Tamas",
+    archetype: "The Devoted Catalyst",
+    essence: "unwavering fellowship, organizational loyalty, and deep devotional focus",
+  },
+  Jyeshtha: {
+    lord: "Mercury",
+    element: "Air",
+    guna: "Tamasic Sattva",
+    archetype: "The Elder Guardian",
+    essence: "protective seniority, sharp mental defense, and courageous mastery",
+  },
+  Mula: {
+    lord: "Ketu",
+    element: "Air",
+    guna: "Sattvic Rajas",
+    archetype: "The Radical Investigator",
+    essence: "rooting out illusions, core inquiry, and transformative truth-seeking",
+  },
+  "Purva Ashadha": {
+    lord: "Venus",
+    element: "Water",
+    guna: "Sattvic Rajas",
+    archetype: "The Invincible Visionary",
+    essence:
+      "unshakeable philosophical conviction, emotional invincibility, and the power of discerning truth from illusion",
+  },
+  "Uttara Ashadha": {
+    lord: "Sun",
+    element: "Earth",
+    guna: "Sattvic Sattva",
+    archetype: "The Righteous Statesman",
+    essence: "universal principles, enduring integrity, and unassailable ethical victory",
+  },
+  Shravana: {
+    lord: "Moon",
+    element: "Air",
+    guna: "Sattvic Rajas",
+    archetype: "The Deep Listener",
+    essence: "receptive contemplation, oral tradition, scholarship, and quiet wisdom",
+  },
+  Dhanishta: {
+    lord: "Mars",
+    element: "Ether",
+    guna: "Sattvic Tamas",
+    archetype: "The Resonant Sovereign",
+    essence: "rhythmic harmony, material abundance, expressive gifts, and leadership",
+  },
+  Shatabhisha: {
+    lord: "Rahu",
+    element: "Ether",
+    guna: "Sattvic Tamas",
+    archetype: "The Cosmic Healer",
+    essence: "esoteric sciences, solitary meditation, holistic healing, and piercing veiled truths",
+  },
+  "Purva Bhadrapada": {
+    lord: "Jupiter",
+    element: "Ether",
+    guna: "Sattvic Sattva",
+    archetype: "The Cosmic Transformer",
+    essence: "intense spiritual focus, transformative fire, and courageous ideals",
+  },
+  "Uttara Bhadrapada": {
+    lord: "Saturn",
+    element: "Water",
+    guna: "Sattvic Tamas",
+    archetype: "The Serene Sage",
+    essence: "profound emotional stability, compassionate wisdom, and contemplative peace",
+  },
+  Revati: {
+    lord: "Mercury",
+    element: "Water",
+    guna: "Sattvic Sattva",
+    archetype: "The Compassionate Guide",
+    essence: "gentle guidance, boundless empathy, traveler protection, and soulful completion",
+  },
 };
 
 // --- ELEMENT SIGN MAPPINGS ---
@@ -101,15 +265,43 @@ const SIGN_ELEMENTS: Record<string, "Fire" | "Earth" | "Air" | "Water"> = {
 
 // --- DASHA ENERGETIC THEMES ---
 const PLANET_ENERGY_THEMES: Record<string, { theme: string; focus: string }> = {
-  Sun: { theme: "Illumination & Authority", focus: "Activating personal sovereignty, leadership, identity, and soul clarity." },
-  Moon: { theme: "Emotional Mindset & Public Harmony", focus: "Inner psychological peace, intuition, domestic harmony, and connection with people." },
-  Mars: { theme: "Courage, Willpower & Action", focus: "Direct drive, decisive boundary-setting, physical energy, and ambitious ventures." },
-  Mercury: { theme: "Intellect, Communication & Commerce", focus: "Analytical clarity, business strategy, trade, writing, and skill acquisition." },
-  Jupiter: { theme: "Wisdom, Expansion & Providence", focus: "Spiritual discernment, higher education, guidance, ethics, and material abundance." },
-  Venus: { theme: "Refinement, Creativity & Relationships", focus: "Aesthetic mastery, relational devotion, mutual values, comfort, and creative endeavors." },
-  Saturn: { theme: "Structure, Discipline & Karmic Maturity", focus: "Long-term endurance, grounded discipline, humility, and enduring legacy." },
-  Rahu: { theme: "Breakthrough, Ambition & Unconventional Growth", focus: "Accelerated worldly hunger, unorthodox frontiers, tech, and overcoming limitations." },
-  Ketu: { theme: "Spiritual Insight, Detachment & Depth", focus: "Inward contemplation, research, liberation from attachments, and esoteric mastery." },
+  Sun: {
+    theme: "Illumination & Authority",
+    focus: "Activating personal sovereignty, leadership, identity, and soul clarity.",
+  },
+  Moon: {
+    theme: "Emotional Mindset & Public Harmony",
+    focus: "Inner psychological peace, intuition, domestic harmony, and connection with people.",
+  },
+  Mars: {
+    theme: "Courage, Willpower & Action",
+    focus: "Direct drive, decisive boundary-setting, physical energy, and ambitious ventures.",
+  },
+  Mercury: {
+    theme: "Intellect, Communication & Commerce",
+    focus: "Analytical clarity, business strategy, trade, writing, and skill acquisition.",
+  },
+  Jupiter: {
+    theme: "Wisdom, Expansion & Providence",
+    focus: "Spiritual discernment, higher education, guidance, ethics, and material abundance.",
+  },
+  Venus: {
+    theme: "Refinement, Creativity & Relationships",
+    focus:
+      "Aesthetic mastery, relational devotion, mutual values, comfort, and creative endeavors.",
+  },
+  Saturn: {
+    theme: "Structure, Discipline & Karmic Maturity",
+    focus: "Long-term endurance, grounded discipline, humility, and enduring legacy.",
+  },
+  Rahu: {
+    theme: "Breakthrough, Ambition & Unconventional Growth",
+    focus: "Accelerated worldly hunger, unorthodox frontiers, tech, and overcoming limitations.",
+  },
+  Ketu: {
+    theme: "Spiritual Insight, Detachment & Depth",
+    focus: "Inward contemplation, research, liberation from attachments, and esoteric mastery.",
+  },
 };
 
 function parseDashaDate(dateStr: string): Date {
@@ -187,7 +379,14 @@ export default function UserProfileSection({
 
   // --- Predictive Timeline Domain Filter & Sub-Period Drilldown ---
   const [timelineDomain, setTimelineDomain] = useState<
-    "all" | "career" | "education" | "relationships" | "spirituality" | "wealth" | "health" | "travel"
+    | "all"
+    | "career"
+    | "education"
+    | "relationships"
+    | "spirituality"
+    | "wealth"
+    | "health"
+    | "travel"
   >("all");
   const [expandedEpochs, setExpandedEpochs] = useState<Record<number, boolean>>({});
   const [selectedSubPeriod, setSelectedSubPeriod] = useState<Record<number, number>>({});
@@ -199,7 +398,11 @@ export default function UserProfileSection({
   const ascElement = SIGN_ELEMENTS[ascSign] || "Fire";
 
   const lifePhases = useMemo(() => {
-    return generateLifeTimelinePhases(chartData?.vimshottari_timeline || [], activeProfile?.date, ascSign);
+    return generateLifeTimelinePhases(
+      chartData?.vimshottari_timeline || [],
+      activeProfile?.date,
+      ascSign,
+    );
   }, [chartData, activeProfile, ascSign]);
 
   const topYogas = useMemo(() => {
@@ -213,7 +416,7 @@ export default function UserProfileSection({
       if (stored) {
         setSavedProfiles(JSON.parse(stored));
       }
-    } catch { }
+    } catch {}
   }, []);
 
   // Save profile to localStorage
@@ -253,7 +456,7 @@ export default function UserProfileSection({
     try {
       localStorage.setItem("vedic_saved_profiles", JSON.stringify(updated));
       showToast("Profile removed.", "info");
-    } catch { }
+    } catch {}
   };
 
   const moon = chartData?.moon_intelligence;
@@ -311,7 +514,10 @@ export default function UserProfileSection({
           const adStart = parseDashaDate(activeAd.start);
           const adEnd = parseDashaDate(activeAd.end);
           const adSpan = adEnd.getTime() - adStart.getTime();
-          adProgress = Math.min(100, Math.max(0, ((now.getTime() - adStart.getTime()) / adSpan) * 100));
+          adProgress = Math.min(
+            100,
+            Math.max(0, ((now.getTime() - adStart.getTime()) / adSpan) * 100),
+          );
         }
 
         return {
@@ -336,8 +542,8 @@ export default function UserProfileSection({
   const purusharthas = useMemo(() => {
     const planets = chartData?.planetary_table || [];
     let dharmaCount = 0; // 1, 5, 9
-    let arthaCount = 0;  // 2, 6, 10
-    let kamaCount = 0;   // 3, 7, 11
+    let arthaCount = 0; // 2, 6, 10
+    let kamaCount = 0; // 3, 7, 11
     let mokshaCount = 0; // 4, 8, 12
 
     // Ascendant counts into Dharma
@@ -371,7 +577,7 @@ export default function UserProfileSection({
   // --- Pancha Mahabhuta Element Balance ---
   const elementalBalance = useMemo(() => {
     const planets = chartData?.planetary_table || [];
-    let counts = { Fire: 0, Earth: 0, Air: 0, Water: 0 };
+    const counts = { Fire: 0, Earth: 0, Air: 0, Water: 0 };
 
     if (ascSign && SIGN_ELEMENTS[ascSign]) {
       counts[SIGN_ELEMENTS[ascSign]]++;
@@ -389,9 +595,12 @@ export default function UserProfileSection({
     const waterPct = Math.round((counts.Water / total) * 100);
 
     let dominant = "Balanced";
-    if (firePct >= earthPct && firePct >= airPct && firePct >= waterPct) dominant = "Fire Dominant (Passionate, Decisive & Visionary)";
-    else if (earthPct >= airPct && earthPct >= waterPct) dominant = "Earth Dominant (Grounded, Pragmatic & Enduring)";
-    else if (airPct >= waterPct) dominant = "Air Dominant (Intellectually Agile, Social & Conceptual)";
+    if (firePct >= earthPct && firePct >= airPct && firePct >= waterPct)
+      dominant = "Fire Dominant (Passionate, Decisive & Visionary)";
+    else if (earthPct >= airPct && earthPct >= waterPct)
+      dominant = "Earth Dominant (Grounded, Pragmatic & Enduring)";
+    else if (airPct >= waterPct)
+      dominant = "Air Dominant (Intellectually Agile, Social & Conceptual)";
     else dominant = "Water Dominant (Empathetic, Intuitive & Emotionally Deep)";
 
     return { firePct, earthPct, airPct, waterPct, dominant };
@@ -428,7 +637,10 @@ export default function UserProfileSection({
 
     // 3. Benefic Advisor (Venus or Jupiter or highest dignity)
     let benefic = "Venus";
-    const exalted = (chartData?.planetary_table || []).find((p: any) => p.dignity?.toLowerCase().includes("exalted") || p.dignity?.toLowerCase().includes("own"));
+    const exalted = (chartData?.planetary_table || []).find(
+      (p: any) =>
+        p.dignity?.toLowerCase().includes("exalted") || p.dignity?.toLowerCase().includes("own"),
+    );
     if (exalted) benefic = exalted.name;
 
     return { champion, atmakaraka, benefic };
@@ -447,7 +659,7 @@ export default function UserProfileSection({
       if (cached) {
         setAiPersona(cached);
       }
-    } catch { }
+    } catch {}
   }, [cacheKey]);
 
   const handleGenerateAiPersona = async () => {
@@ -487,13 +699,13 @@ CRITICAL MANDATE: Under NO circumstances should you suggest any remedies, gemsto
           if (cacheKey && accumulated) {
             try {
               sessionStorage.setItem(cacheKey, accumulated);
-            } catch { }
+            } catch {}
           }
         },
         (err: string) => {
           showToast(err || "Failed to align persona insights.", "error");
           setIsGeneratingAi(false);
-        }
+        },
       );
     } catch (e: any) {
       showToast(e?.message || "Failed to align persona insights.", "error");
@@ -518,7 +730,7 @@ CRITICAL MANDATE: Under NO circumstances should you suggest any remedies, gemsto
         setAiTimelineAnalysis("");
         setShowTimelineAiCard(false);
       }
-    } catch { }
+    } catch {}
   }, [timelineAiCacheKey]);
 
   const handleAnalyzeTimelineAi = async () => {
@@ -529,7 +741,8 @@ CRITICAL MANDATE: Under NO circumstances should you suggest any remedies, gemsto
 
     const currentMdLord = activeDashaInfo?.mahadasha?.lord || "Unknown";
     const currentAdLord = activeDashaInfo?.antardasha?.lord || "Unknown";
-    const domainLabel = timelineDomain === "all" ? "All Life Spheres" : timelineDomain.toUpperCase();
+    const domainLabel =
+      timelineDomain === "all" ? "All Life Spheres" : timelineDomain.toUpperCase();
 
     const prompt = `Conduct a rigorous, classical Vedic Jyotish synthesis of this native's Predictive Life Timeline specifically focused on the domain: "${domainLabel}".
 
@@ -573,13 +786,13 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
           if (timelineAiCacheKey && accumulated) {
             try {
               sessionStorage.setItem(timelineAiCacheKey, accumulated);
-            } catch { }
+            } catch {}
           }
         },
         (err: string) => {
           showToast(err || "Failed to analyze timeline.", "error");
           setIsAnalyzingTimeline(false);
-        }
+        },
       );
     } catch (e: any) {
       showToast(e?.message || "Failed to analyze timeline.", "error");
@@ -610,7 +823,9 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
           <button
             type="button"
-            onClick={() => document.getElementById("section-blueprint")?.scrollIntoView({ behavior: "smooth" })}
+            onClick={() =>
+              document.getElementById("section-blueprint")?.scrollIntoView({ behavior: "smooth" })
+            }
             className="p-3 rounded-xl bg-card/50 hover:bg-primary/10 border border-border/30 hover:border-primary/40 transition-all text-left cursor-pointer group"
           >
             <span className="text-[9px] font-heading uppercase text-muted-foreground block">
@@ -626,7 +841,9 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
 
           <button
             type="button"
-            onClick={() => document.getElementById("section-ayurveda")?.scrollIntoView({ behavior: "smooth" })}
+            onClick={() =>
+              document.getElementById("section-ayurveda")?.scrollIntoView({ behavior: "smooth" })
+            }
             className="p-3 rounded-xl bg-card/50 hover:bg-primary/10 border border-border/30 hover:border-primary/40 transition-all text-left cursor-pointer group"
           >
             <span className="text-[9px] font-heading uppercase text-muted-foreground block">
@@ -642,7 +859,11 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
 
           <button
             type="button"
-            onClick={() => document.getElementById("section-active-season")?.scrollIntoView({ behavior: "smooth" })}
+            onClick={() =>
+              document
+                .getElementById("section-active-season")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
             className="p-3 rounded-xl bg-card/50 hover:bg-primary/10 border border-border/30 hover:border-primary/40 transition-all text-left cursor-pointer group"
           >
             <span className="text-[9px] font-heading uppercase text-muted-foreground block">
@@ -658,7 +879,11 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
 
           <button
             type="button"
-            onClick={() => document.getElementById("section-life-horizon")?.scrollIntoView({ behavior: "smooth" })}
+            onClick={() =>
+              document
+                .getElementById("section-life-horizon")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
             className="p-3 rounded-xl bg-card/50 hover:bg-primary/10 border border-border/30 hover:border-primary/40 transition-all text-left cursor-pointer group"
           >
             <span className="text-[9px] font-heading uppercase text-muted-foreground block">
@@ -702,15 +927,17 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             <span className="text-xs text-muted-foreground italic">No saved profiles yet.</span>
           ) : (
             savedProfiles.map((p) => {
-              const isActive = activeProfile && activeProfile.date === p.date && activeProfile.time === p.time;
+              const isActive =
+                activeProfile && activeProfile.date === p.date && activeProfile.time === p.time;
               return (
                 <div
                   key={p.id}
                   onClick={() => onSelectSavedProfile && onSelectSavedProfile(p)}
-                  className={`group px-3 py-1.5 rounded-full text-xs font-heading tracking-wide flex items-center gap-2 cursor-pointer transition-all flex-shrink-0 border ${isActive
+                  className={`group px-3 py-1.5 rounded-full text-xs font-heading tracking-wide flex items-center gap-2 cursor-pointer transition-all flex-shrink-0 border ${
+                    isActive
                       ? "bg-primary text-primary-foreground border-primary shadow-sm"
                       : "bg-background/60 text-foreground/80 hover:text-foreground hover:bg-card border-border/40"
-                    }`}
+                  }`}
                 >
                   <span>{p.name}</span>
                   <button
@@ -759,7 +986,9 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               type="button"
               onClick={() => {
                 setIsSavingProfile(true);
-                setProfileLabelInput(activeProfile?.city?.name ? `Chart (${activeProfile.city.name})` : "My Kundali");
+                setProfileLabelInput(
+                  activeProfile?.city?.name ? `Chart (${activeProfile.city.name})` : "My Kundali",
+                );
               }}
               className="text-xs font-heading tracking-wider uppercase text-primary hover:underline flex items-center gap-1.5 cursor-pointer ml-auto"
             >
@@ -796,7 +1025,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             {ascDegree}° • Rising Ascendant
           </div>
           <p className="text-xs text-foreground/85 leading-relaxed font-sans mt-2">
-            {ASCENDANT_INTERPRETATIONS[ascSign] || "Your physical constitution, vitality, natural temperament, and how you instinctively project energy onto the world."}
+            {ASCENDANT_INTERPRETATIONS[ascSign] ||
+              "Your physical constitution, vitality, natural temperament, and how you instinctively project energy onto the world."}
           </p>
         </div>
 
@@ -824,7 +1054,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             {moonNakshatra} (Pada {moonPada})
           </div>
           <p className="text-xs text-foreground/85 leading-relaxed font-sans mt-2">
-            {MOON_SIGN_INTERPRETATIONS[moonSign] || "Your emotional psyche, instinctive reactions, subconscious security needs, and deep mental lens through which you experience reality."}
+            {MOON_SIGN_INTERPRETATIONS[moonSign] ||
+              "Your emotional psyche, instinctive reactions, subconscious security needs, and deep mental lens through which you experience reality."}
           </p>
         </div>
 
@@ -852,7 +1083,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             House {sunHouse} • Solar Radiance
           </div>
           <p className="text-xs text-foreground/85 leading-relaxed font-sans mt-2">
-            {SUN_HOUSE_INTERPRETATIONS[sunHouse] || "Your conscious willpower, inner authority, soul purpose, and primary sphere of creative self-expression."}
+            {SUN_HOUSE_INTERPRETATIONS[sunHouse] ||
+              "Your conscious willpower, inner authority, soul purpose, and primary sphere of creative self-expression."}
           </p>
         </div>
       </div>
@@ -877,22 +1109,36 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
 
           <div className="grid grid-cols-3 gap-3 w-full md:w-auto text-center">
             <div className="px-3 py-2 bg-card/40 rounded-xl border border-border/30">
-              <div className="text-[10px] font-heading tracking-wider uppercase text-muted-foreground">Ruling Lord</div>
-              <div className="text-xs font-medium text-foreground mt-0.5 truncate max-w-[130px]">{nakshatraMeta.lord}</div>
+              <div className="text-[10px] font-heading tracking-wider uppercase text-muted-foreground">
+                Ruling Lord
+              </div>
+              <div className="text-xs font-medium text-foreground mt-0.5 truncate max-w-[130px]">
+                {nakshatraMeta.lord}
+              </div>
             </div>
             <div className="px-3 py-2 bg-card/40 rounded-xl border border-border/30">
-              <div className="text-[10px] font-heading tracking-wider uppercase text-muted-foreground">Element</div>
-              <div className="text-xs font-medium text-foreground mt-0.5 truncate max-w-[130px]">{nakshatraMeta.element}</div>
+              <div className="text-[10px] font-heading tracking-wider uppercase text-muted-foreground">
+                Element
+              </div>
+              <div className="text-xs font-medium text-foreground mt-0.5 truncate max-w-[130px]">
+                {nakshatraMeta.element}
+              </div>
             </div>
             <div className="px-3 py-2 bg-card/40 rounded-xl border border-border/30">
-              <div className="text-[10px] font-heading tracking-wider uppercase text-muted-foreground">Quality</div>
-              <div className="text-xs font-medium text-foreground mt-0.5 truncate max-w-[130px]">{nakshatraMeta.guna}</div>
+              <div className="text-[10px] font-heading tracking-wider uppercase text-muted-foreground">
+                Quality
+              </div>
+              <div className="text-xs font-medium text-foreground mt-0.5 truncate max-w-[130px]">
+                {nakshatraMeta.guna}
+              </div>
             </div>
           </div>
         </div>
 
         <p className="text-xs sm:text-sm text-foreground/85 leading-relaxed pt-4 font-sans">
-          In classical Vedic Jyotish, your Janma Nakshatra (<strong>{moonNakshatra}</strong>) forms the core emotional lens and mental disposition of your psyche. Governed by <strong>{nakshatraMeta.lord}</strong>, it bestows {nakshatraMeta.essence}.
+          In classical Vedic Jyotish, your Janma Nakshatra (<strong>{moonNakshatra}</strong>) forms
+          the core emotional lens and mental disposition of your psyche. Governed by{" "}
+          <strong>{nakshatraMeta.lord}</strong>, it bestows {nakshatraMeta.essence}.
         </p>
       </div>
 
@@ -923,31 +1169,38 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             className="px-4 py-2 bg-primary/15 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/30 font-heading text-xs tracking-wider uppercase rounded-xl transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingAi ? "animate-spin" : ""}`} />
-            <span>{isGeneratingAi ? "Synthesizing..." : aiPersona ? "Refresh Persona" : "Reveal Vedic Persona"}</span>
+            <span>
+              {isGeneratingAi
+                ? "Synthesizing..."
+                : aiPersona
+                  ? "Refresh Persona"
+                  : "Reveal Vedic Persona"}
+            </span>
           </button>
         </div>
 
         {aiPersona ? (
           <div className="pt-2 text-foreground font-sans text-xs sm:text-sm leading-relaxed prose prose-invert max-w-none">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {aiPersona.split("###").filter(Boolean).map((section, idx) => {
-                const lines = section.trim().split("\n");
-                const title = lines[0] || "";
-                const body = lines.slice(1).join("\n").trim();
-                return (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-2xl bg-card/40 border border-border/30 hover:border-primary/30 transition-all space-y-1.5"
-                  >
-                    <h5 className="font-heading text-sm text-primary flex items-center gap-1.5">
-                      {title}
-                    </h5>
-                    <p className="text-xs text-foreground/80 leading-relaxed font-sans">
-                      {body}
-                    </p>
-                  </div>
-                );
-              })}
+              {aiPersona
+                .split("###")
+                .filter(Boolean)
+                .map((section, idx) => {
+                  const lines = section.trim().split("\n");
+                  const title = lines[0] || "";
+                  const body = lines.slice(1).join("\n").trim();
+                  return (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-2xl bg-card/40 border border-border/30 hover:border-primary/30 transition-all space-y-1.5"
+                    >
+                      <h5 className="font-heading text-sm text-primary flex items-center gap-1.5">
+                        {title}
+                      </h5>
+                      <p className="text-xs text-foreground/80 leading-relaxed font-sans">{body}</p>
+                    </div>
+                  );
+                })}
             </div>
           </div>
         ) : isGeneratingAi ? (
@@ -960,7 +1213,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
         ) : (
           <div className="p-4 rounded-2xl bg-card/30 border border-dashed border-primary/20 text-center space-y-2">
             <p className="text-xs text-muted-foreground font-serif italic">
-              Tap &ldquo;Reveal Vedic Persona&rdquo; to generate a short, punchy 4-point breakdown of your Core Superpower, Emotional Mindset, Soul Ambition, and Conscious Blind Spot.
+              Tap &ldquo;Reveal Vedic Persona&rdquo; to generate a short, punchy 4-point breakdown
+              of your Core Superpower, Emotional Mindset, Soul Ambition, and Conscious Blind Spot.
             </p>
           </div>
         )}
@@ -968,16 +1222,15 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
 
       {/* ─── AYURVEDIC CONSTITUTION & TRIDOSHA PRAKRITI ─────────────── */}
       <div id="section-ayurveda">
-        <AyurvedaSection
-          ascSign={ascSign}
-          moonSign={moonSign}
-          sunSign={sunSign}
-        />
+        <AyurvedaSection ascSign={ascSign} moonSign={moonSign} sunSign={sunSign} />
       </div>
 
       {/* ─── ACTIVE DASHA SPOTLIGHT & FULL TIMELINE ─────────────────── */}
       {activeDashaInfo && (
-        <div id="section-active-season" className="glass-parchment rounded-3xl p-6 sm:p-7 border border-primary/30 shadow-lg space-y-5">
+        <div
+          id="section-active-season"
+          className="glass-parchment rounded-3xl p-6 sm:p-7 border border-primary/30 shadow-lg space-y-5"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-primary/15 pb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
@@ -988,7 +1241,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                   Cosmic Time Cycle • Active Now
                 </span>
                 <h4 className="text-xl sm:text-2xl font-heading text-primary gold-glow">
-                  {activeDashaInfo.mahadasha.lord} Mahadasha • {activeDashaInfo.antardasha?.lord} Antardasha
+                  {activeDashaInfo.mahadasha.lord} Mahadasha • {activeDashaInfo.antardasha?.lord}{" "}
+                  Antardasha
                 </h4>
               </div>
             </div>
@@ -999,7 +1253,11 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               className="px-3.5 py-1.5 text-xs font-heading tracking-wider uppercase text-primary border border-primary/30 hover:bg-primary/10 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
             >
               <span>{showFullTimeline ? "Hide 120-Year Timeline" : "View 120-Year Timeline"}</span>
-              {showFullTimeline ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              {showFullTimeline ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
             </button>
           </div>
 
@@ -1058,10 +1316,16 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             </div>
             <p className="text-xs sm:text-sm text-foreground/80 leading-relaxed font-sans">
               <strong>{activeDashaInfo.mahadasha.lord}</strong> activates{" "}
-              {PLANET_ENERGY_THEMES[activeDashaInfo.mahadasha.lord]?.theme.toLowerCase() || "major cosmic themes"} (
-              {PLANET_ENERGY_THEMES[activeDashaInfo.mahadasha.lord]?.focus || "unfolding karmic potentials"}), while the sub-influence of{" "}
-              <strong>{activeDashaInfo.antardasha?.lord}</strong> brings a focused season of{" "}
-              {PLANET_ENERGY_THEMES[activeDashaInfo.antardasha?.lord]?.theme.toLowerCase() || "dynamic evolution"}.
+              {PLANET_ENERGY_THEMES[activeDashaInfo.mahadasha.lord]?.theme.toLowerCase() ||
+                "major cosmic themes"}{" "}
+              (
+              {PLANET_ENERGY_THEMES[activeDashaInfo.mahadasha.lord]?.focus ||
+                "unfolding karmic potentials"}
+              ), while the sub-influence of <strong>{activeDashaInfo.antardasha?.lord}</strong>{" "}
+              brings a focused season of{" "}
+              {PLANET_ENERGY_THEMES[activeDashaInfo.antardasha?.lord]?.theme.toLowerCase() ||
+                "dynamic evolution"}
+              .
             </p>
           </div>
 
@@ -1069,7 +1333,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
           {showFullTimeline && (
             <div className="pt-4 border-t border-primary/20 overflow-hidden transition-all duration-300">
               <div className="mb-3 text-xs text-muted-foreground font-serif italic">
-                Complete 120-Year Vimshottari Dasha sequence calculated specifically for your birth Nakshatra balance:
+                Complete 120-Year Vimshottari Dasha sequence calculated specifically for your birth
+                Nakshatra balance:
               </div>
               <DashaTimeline timeline={chartData.vimshottari_timeline || []} className="w-full" />
             </div>
@@ -1079,7 +1344,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
 
       {/* ─── PREDICTIVE LIFE DOMAIN TIMELINE (CAREER, EDUCATION, MARRIAGE, SPIRITUALITY) ─── */}
       {lifePhases.length > 0 && (
-        <div id="section-life-horizon" className="glass-parchment rounded-3xl p-6 sm:p-7 border border-primary/30 shadow-lg space-y-6">
+        <div
+          id="section-life-horizon"
+          className="glass-parchment rounded-3xl p-6 sm:p-7 border border-primary/30 shadow-lg space-y-6"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-primary/15 pb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
@@ -1131,10 +1399,11 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                       key={tab.id}
                       type="button"
                       onClick={() => setTimelineDomain(tab.id as any)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-heading tracking-wider uppercase flex items-center gap-1.5 transition-all cursor-pointer flex-shrink-0 border ${isActive
+                      className={`px-3 py-1.5 rounded-xl text-xs font-heading tracking-wider uppercase flex items-center gap-1.5 transition-all cursor-pointer flex-shrink-0 border ${
+                        isActive
                           ? "bg-primary text-primary-foreground border-primary shadow-sm"
                           : "bg-background/60 text-muted-foreground hover:text-foreground hover:bg-card border-border/40"
-                        }`}
+                      }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       <span>{tab.label}</span>
@@ -1152,7 +1421,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-primary" />
                   <h5 className="font-heading text-sm sm:text-base text-primary gold-glow font-bold">
-                    AI Rishi Timeline Synthesis • {timelineDomain === "all" ? "All Spheres" : timelineDomain.toUpperCase()}
+                    AI Rishi Timeline Synthesis •{" "}
+                    {timelineDomain === "all" ? "All Spheres" : timelineDomain.toUpperCase()}
                   </h5>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1182,15 +1452,23 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               <div className="text-[11px] text-muted-foreground font-sans bg-card/50 p-2.5 rounded-xl border border-border/20 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-foreground">Timeline Precision Context:</span>{" "}
-                  The underlying Vimshottari Dasha dates are calculated to 100% astronomical accuracy via NASA JPL Swiss Ephemeris (<code className="text-primary font-mono text-[10px]">swiss-eph</code>). The cards below display classical planetary archetypes, while the AI Rishi above tailors the synthesis specifically to your <strong>{ascSign}</strong> Lagna, house lordships, and planetary dignities.
+                  <span className="font-bold text-foreground">Timeline Precision Context:</span> The
+                  underlying Vimshottari Dasha dates are calculated to 100% astronomical accuracy
+                  via NASA JPL Swiss Ephemeris (
+                  <code className="text-primary font-mono text-[10px]">swiss-eph</code>). The cards
+                  below display classical planetary archetypes, while the AI Rishi above tailors the
+                  synthesis specifically to your <strong>{ascSign}</strong> Lagna, house lordships,
+                  and planetary dignities.
                 </div>
               </div>
 
               {isAnalyzingTimeline && !aiTimelineAnalysis && (
                 <div className="py-6 flex items-center justify-center gap-2 text-xs font-heading text-primary">
                   <span className="animate-spin w-4 h-4 border-2 border-primary border-t-transparent rounded-full" />
-                  <span>Synthesizing planetary lordships, Dasha sequence, and {timelineDomain} trajectory...</span>
+                  <span>
+                    Synthesizing planetary lordships, Dasha sequence, and {timelineDomain}{" "}
+                    trajectory...
+                  </span>
                 </div>
               )}
 
@@ -1207,12 +1485,13 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             {lifePhases.map((phase, idx) => (
               <div
                 key={idx}
-                className={`p-5 rounded-2xl border transition-all ${phase.isCurrent
+                className={`p-5 rounded-2xl border transition-all ${
+                  phase.isCurrent
                     ? "bg-primary/5 border-primary/50 shadow-md ring-1 ring-primary/30"
                     : phase.isPast
                       ? "bg-card/30 border-border/30 opacity-75 hover:opacity-100"
                       : "bg-card/40 border-border/40 hover:border-primary/30"
-                  }`}
+                }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/20 pb-3 mb-3">
                   <div className="flex items-center gap-2.5">
@@ -1345,21 +1624,34 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 ) : (
                   <div className="p-4 rounded-xl bg-background/50 border border-border/30 space-y-1.5">
                     <div className="flex items-center gap-2 text-xs font-heading text-primary uppercase tracking-wider">
-                      {timelineDomain === "career" && <Briefcase className="w-4 h-4 text-amber-500" />}
-                      {timelineDomain === "education" && <GraduationCap className="w-4 h-4 text-emerald-500" />}
+                      {timelineDomain === "career" && (
+                        <Briefcase className="w-4 h-4 text-amber-500" />
+                      )}
+                      {timelineDomain === "education" && (
+                        <GraduationCap className="w-4 h-4 text-emerald-500" />
+                      )}
                       {timelineDomain === "wealth" && <Coins className="w-4 h-4 text-amber-400" />}
-                      {timelineDomain === "relationships" && <Heart className="w-4 h-4 text-rose-400" />}
-                      {timelineDomain === "health" && <ShieldAlert className="w-4 h-4 text-emerald-400" />}
+                      {timelineDomain === "relationships" && (
+                        <Heart className="w-4 h-4 text-rose-400" />
+                      )}
+                      {timelineDomain === "health" && (
+                        <ShieldAlert className="w-4 h-4 text-emerald-400" />
+                      )}
                       {timelineDomain === "travel" && <Plane className="w-4 h-4 text-indigo-400" />}
-                      {timelineDomain === "spirituality" && <Target className="w-4 h-4 text-sky-400" />}
+                      {timelineDomain === "spirituality" && (
+                        <Target className="w-4 h-4 text-sky-400" />
+                      )}
                       <span>
                         {timelineDomain === "career" && "Career & Professional Trajectory Focus"}
-                        {timelineDomain === "education" && "Education, Acquired Knowledge & Intellectual Mastery"}
+                        {timelineDomain === "education" &&
+                          "Education, Acquired Knowledge & Intellectual Mastery"}
                         {timelineDomain === "wealth" && "Wealth, Capital Assets & Financial Growth"}
-                        {timelineDomain === "relationships" && "Marriage, Romantic Affinity & Relational Alliances"}
+                        {timelineDomain === "relationships" &&
+                          "Marriage, Romantic Affinity & Relational Alliances"}
                         {timelineDomain === "health" && "Health, Vitality & Physical Resilience"}
                         {timelineDomain === "travel" && "Travel, Relocation & Distant Explorations"}
-                        {timelineDomain === "spirituality" && "Spiritual Awakening, Self-Realization & Dharma"}
+                        {timelineDomain === "spirituality" &&
+                          "Spiritual Awakening, Self-Realization & Dharma"}
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-foreground/85 leading-relaxed font-sans">
@@ -1383,12 +1675,16 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                     <div className="flex items-center justify-between">
                       <button
                         type="button"
-                        onClick={() => setExpandedEpochs((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+                        onClick={() =>
+                          setExpandedEpochs((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                        }
                         className="flex items-center gap-1.5 text-xs font-heading text-primary font-bold uppercase tracking-wider hover:underline cursor-pointer"
                       >
                         <Compass className="w-3.5 h-3.5" />
                         <span>
-                          {expandedEpochs[idx] ? "Hide Antardashas (Sub-Periods)" : `Explore 9 Antardashas (${phase.lord} Sub-Periods)`}
+                          {expandedEpochs[idx]
+                            ? "Hide Antardashas (Sub-Periods)"
+                            : `Explore 9 Antardashas (${phase.lord} Sub-Periods)`}
                         </span>
                         {expandedEpochs[idx] ? (
                           <ChevronUp className="w-3.5 h-3.5 text-primary" />
@@ -1419,15 +1715,18 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                               <button
                                 key={adIdx}
                                 type="button"
-                                onClick={() => setSelectedSubPeriod((prev) => ({ ...prev, [idx]: adIdx }))}
-                                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer shrink-0 min-w-[125px] ${isAdSelected
+                                onClick={() =>
+                                  setSelectedSubPeriod((prev) => ({ ...prev, [idx]: adIdx }))
+                                }
+                                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer shrink-0 min-w-[125px] ${
+                                  isAdSelected
                                     ? "bg-primary/20 border-primary shadow-sm ring-1 ring-primary/40 text-foreground"
                                     : ad.isCurrent
                                       ? "bg-primary/10 border-primary/40 text-foreground"
                                       : ad.isPast
                                         ? "bg-card/30 border-border/20 text-muted-foreground opacity-75"
                                         : "bg-card/50 border-border/30 text-foreground/80 hover:bg-card"
-                                  }`}
+                                }`}
                               >
                                 <div className="flex items-center justify-between gap-1 mb-1">
                                   <span className="font-heading text-xs font-bold text-primary">
@@ -1438,9 +1737,13 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                                       Now
                                     </span>
                                   ) : ad.isPast ? (
-                                    <span className="text-[8px] font-mono text-muted-foreground">Past</span>
+                                    <span className="text-[8px] font-mono text-muted-foreground">
+                                      Past
+                                    </span>
                                   ) : (
-                                    <span className="text-[8px] font-mono text-muted-foreground">Ahead</span>
+                                    <span className="text-[8px] font-mono text-muted-foreground">
+                                      Ahead
+                                    </span>
                                   )}
                                 </div>
                                 <div className="text-[10px] font-mono text-muted-foreground">
@@ -1448,7 +1751,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                                 </div>
                                 {ad.isCurrent && (
                                   <div className="w-full h-1 bg-card rounded-full overflow-hidden mt-1.5">
-                                    <div className="h-full bg-primary" style={{ width: `${ad.progressPercent}%` }} />
+                                    <div
+                                      className="h-full bg-primary"
+                                      style={{ width: `${ad.progressPercent}%` }}
+                                    />
                                   </div>
                                 )}
                               </button>
@@ -1590,15 +1896,14 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 className="p-4 rounded-2xl bg-card/40 border border-border/30 hover:border-primary/40 transition-all space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h5 className="font-heading text-sm text-primary font-bold">
-                    {yoga.name}
-                  </h5>
+                  <h5 className="font-heading text-sm text-primary font-bold">{yoga.name}</h5>
                   <span className="text-[10px] font-heading uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-medium">
                     Auspicious
                   </span>
                 </div>
                 <p className="text-xs text-foreground/80 leading-relaxed font-sans">
-                  {yoga.description || "A powerful classical planetary combination strengthening natural prosperity, character, and intellect."}
+                  {yoga.description ||
+                    "A powerful classical planetary combination strengthening natural prosperity, character, and intellect."}
                 </p>
               </div>
             ))}
@@ -1661,11 +1966,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 Four Purusharthas • Soul Aims
               </span>
             </div>
-            <h4 className="text-lg font-heading text-foreground">
-              Life Orientation Matrix
-            </h4>
+            <h4 className="text-lg font-heading text-foreground">Life Orientation Matrix</h4>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Dominant aim: <span className="text-primary font-medium">{purusharthas.dominant}</span>
+              Dominant aim:{" "}
+              <span className="text-primary font-medium">{purusharthas.dominant}</span>
             </p>
           </div>
 
@@ -1679,7 +1983,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <span className="font-mono text-muted-foreground">{purusharthas.dharma}%</span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-amber-500 rounded-full" style={{ width: `${purusharthas.dharma}%` }} />
+                <div
+                  className="h-full bg-amber-500 rounded-full"
+                  style={{ width: `${purusharthas.dharma}%` }}
+                />
               </div>
             </div>
 
@@ -1692,7 +1999,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <span className="font-mono text-muted-foreground">{purusharthas.artha}%</span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${purusharthas.artha}%` }} />
+                <div
+                  className="h-full bg-emerald-500 rounded-full"
+                  style={{ width: `${purusharthas.artha}%` }}
+                />
               </div>
             </div>
 
@@ -1705,7 +2015,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <span className="font-mono text-muted-foreground">{purusharthas.kama}%</span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-sky-400 rounded-full" style={{ width: `${purusharthas.kama}%` }} />
+                <div
+                  className="h-full bg-sky-400 rounded-full"
+                  style={{ width: `${purusharthas.kama}%` }}
+                />
               </div>
             </div>
 
@@ -1718,7 +2031,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <span className="font-mono text-muted-foreground">{purusharthas.moksha}%</span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-blue-400 rounded-full" style={{ width: `${purusharthas.moksha}%` }} />
+                <div
+                  className="h-full bg-blue-400 rounded-full"
+                  style={{ width: `${purusharthas.moksha}%` }}
+                />
               </div>
             </div>
           </div>
@@ -1733,11 +2049,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 Pancha Mahabhuta • Elemental Balance
               </span>
             </div>
-            <h4 className="text-lg font-heading text-foreground">
-              Cosmic Elemental Signature
-            </h4>
+            <h4 className="text-lg font-heading text-foreground">Cosmic Elemental Signature</h4>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Dominant tone: <span className="text-primary font-medium">{elementalBalance.dominant}</span>
+              Dominant tone:{" "}
+              <span className="text-primary font-medium">{elementalBalance.dominant}</span>
             </p>
           </div>
 
@@ -1751,7 +2066,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <span className="font-mono text-muted-foreground">{elementalBalance.firePct}%</span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-amber-500 rounded-full" style={{ width: `${elementalBalance.firePct}%` }} />
+                <div
+                  className="h-full bg-amber-500 rounded-full"
+                  style={{ width: `${elementalBalance.firePct}%` }}
+                />
               </div>
             </div>
 
@@ -1759,12 +2077,18 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             <div className="space-y-1">
               <div className="flex justify-between text-xs">
                 <span className="font-heading text-foreground/80 flex items-center gap-1.5">
-                  <Mountain className="w-3.5 h-3.5 text-emerald-500" /> Earth (Prithvi • Stability & Realization)
+                  <Mountain className="w-3.5 h-3.5 text-emerald-500" /> Earth (Prithvi • Stability &
+                  Realization)
                 </span>
-                <span className="font-mono text-muted-foreground">{elementalBalance.earthPct}%</span>
+                <span className="font-mono text-muted-foreground">
+                  {elementalBalance.earthPct}%
+                </span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${elementalBalance.earthPct}%` }} />
+                <div
+                  className="h-full bg-emerald-500 rounded-full"
+                  style={{ width: `${elementalBalance.earthPct}%` }}
+                />
               </div>
             </div>
 
@@ -1777,7 +2101,10 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <span className="font-mono text-muted-foreground">{elementalBalance.airPct}%</span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-sky-400 rounded-full" style={{ width: `${elementalBalance.airPct}%` }} />
+                <div
+                  className="h-full bg-sky-400 rounded-full"
+                  style={{ width: `${elementalBalance.airPct}%` }}
+                />
               </div>
             </div>
 
@@ -1787,10 +2114,15 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
                 <span className="font-heading text-foreground/80 flex items-center gap-1.5">
                   <Droplets className="w-3.5 h-3.5 text-blue-400" /> Water (Jala • Empathy & Depth)
                 </span>
-                <span className="font-mono text-muted-foreground">{elementalBalance.waterPct}%</span>
+                <span className="font-mono text-muted-foreground">
+                  {elementalBalance.waterPct}%
+                </span>
               </div>
               <div className="w-full h-2 bg-card rounded-full overflow-hidden border border-border/40">
-                <div className="h-full bg-blue-400 rounded-full" style={{ width: `${elementalBalance.waterPct}%` }} />
+                <div
+                  className="h-full bg-blue-400 rounded-full"
+                  style={{ width: `${elementalBalance.waterPct}%` }}
+                />
               </div>
             </div>
           </div>
@@ -1819,10 +2151,12 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               {planetaryCouncil.champion.name}
             </div>
             <div className="text-[11px] font-mono text-muted-foreground">
-              Strength Ratio: {planetaryCouncil.champion.ratio}x ({planetaryCouncil.champion.rupas} Rupas)
+              Strength Ratio: {planetaryCouncil.champion.ratio}x ({planetaryCouncil.champion.rupas}{" "}
+              Rupas)
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Your functionally strongest planetary reservoir. It represents the energy that will produce the most reliable, unassisted victories when leaned on.
+              Your functionally strongest planetary reservoir. It represents the energy that will
+              produce the most reliable, unassisted victories when leaned on.
             </p>
           </div>
 
@@ -1839,7 +2173,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               Soul Significator (Jaimini Highest Longitude)
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              The planet reflecting your soul&apos;s deepest karmic lesson and spiritual evolution in this incarnation. Its maturity defines your inner contentment.
+              The planet reflecting your soul&apos;s deepest karmic lesson and spiritual evolution
+              in this incarnation. Its maturity defines your inner contentment.
             </p>
           </div>
 
@@ -1849,14 +2184,13 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               <Sparkles className="w-4 h-4" />
               <span>Guiding Benefic</span>
             </div>
-            <div className="text-lg font-heading text-foreground">
-              {planetaryCouncil.benefic}
-            </div>
+            <div className="text-lg font-heading text-foreground">{planetaryCouncil.benefic}</div>
             <div className="text-[11px] font-mono text-muted-foreground">
               Harmonizer & Grace Indicator
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Provides the gentle grace, ease, and diplomatic solutions to offset harsh life transitions. Call upon its themes for emotional recalibration.
+              Provides the gentle grace, ease, and diplomatic solutions to offset harsh life
+              transitions. Call upon its themes for emotional recalibration.
             </p>
           </div>
         </div>

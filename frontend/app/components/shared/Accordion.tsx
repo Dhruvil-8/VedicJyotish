@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
-import { ChevronUp, ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import React from "react";
 
 interface AccordionProps {
   id: string;

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
-import { XCircle, CheckCircle, Info } from "lucide-react";
+import { CheckCircle, Info, XCircle } from "lucide-react";
+import type React from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 
 // --- Types ---
 type ToastType = "error" | "success" | "info";

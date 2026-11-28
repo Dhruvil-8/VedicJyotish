@@ -1,36 +1,36 @@
 "use client";
 
-import { Printer, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
+import { Printer, Sparkles } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
 interface ReportSectionProps {
-    report: string;
-    isStreaming?: boolean;
-    onDownload?: () => void;
+  report: string;
+  isStreaming?: boolean;
+  onDownload?: () => void;
 }
 
 export default function ReportSection({ report, isStreaming, onDownload }: ReportSectionProps) {
-    const handleDownload = () => {
-        const reportEl = document.getElementById("vedic-report-content");
-        if (!reportEl) return;
+  const handleDownload = () => {
+    const reportEl = document.getElementById("vedic-report-content");
+    if (!reportEl) return;
 
-        // Create a hidden iframe with ONLY the report content
-        const iframe = document.createElement("iframe");
-        iframe.style.position = "fixed";
-        iframe.style.right = "0";
-        iframe.style.bottom = "0";
-        iframe.style.width = "0";
-        iframe.style.height = "0";
-        iframe.style.border = "0";
-        document.body.appendChild(iframe);
+    // Create a hidden iframe with ONLY the report content
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
 
-        const iframeDoc = iframe.contentWindow?.document;
-        if (!iframeDoc) return;
+    const iframeDoc = iframe.contentWindow?.document;
+    if (!iframeDoc) return;
 
-        // Write a self-contained HTML document with inline styles
-        iframeDoc.open();
-        iframeDoc.write(`
+    // Write a self-contained HTML document with inline styles
+    iframeDoc.open();
+    iframeDoc.write(`
             <!DOCTYPE html>
             <html>
             <head>
@@ -124,7 +124,7 @@ export default function ReportSection({ report, isStreaming, onDownload }: Repor
                     <h1>✦ Vedic Jyotish — Celestial Insight Report ✦</h1>
                 </div>
                 <div class="report-body">
-                    ${reportEl.querySelector('.markdown-report')?.innerHTML || ''}
+                    ${reportEl.querySelector(".markdown-report")?.innerHTML || ""}
                 </div>
                 <div class="report-footer">
                     — Vedic Jyotish • Sacred Calculations —
@@ -132,62 +132,74 @@ export default function ReportSection({ report, isStreaming, onDownload }: Repor
             </body>
             </html>
         `);
-        iframeDoc.close();
+    iframeDoc.close();
 
-        // Wait for fonts to load, then print
-        setTimeout(() => {
-            iframe.contentWindow?.print();
-            // Remove iframe after print dialog closes
-            setTimeout(() => {
-                document.body.removeChild(iframe);
-            }, 1000);
-        }, 500);
+    // Wait for fonts to load, then print
+    setTimeout(() => {
+      iframe.contentWindow?.print();
+      // Remove iframe after print dialog closes
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+      }, 1000);
+    }, 500);
 
-        if (onDownload) onDownload();
-    };
+    if (onDownload) onDownload();
+  };
 
-    return (
-        <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="max-w-4xl mx-auto"
-        >
-            <div className="glass-parchment rounded-3xl vedic-border shadow-2xl overflow-hidden relative">
-                {/* Ornamental Header */}
-                <div className="bg-primary/10 border-b border-primary/20 p-6 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-primary/20 rounded-lg text-primary">
-                            <Sparkles className="w-6 h-6" />
-                        </div>
-                        <h2 className="text-2xl font-heading text-primary gold-glow">Celestial Insight Report</h2>
-                    </div>
-                    {!isStreaming && report && (
-                        <button
-                            onClick={handleDownload}
-                            className="group flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground font-heading text-xs rounded-full hover:shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                        >
-                            <Printer className="w-4 h-4" /> Download PDF
-                        </button>
-                    )}
-                </div>
-
-                {/* Report Content */}
-                <div id="vedic-report-content" className="p-8 md:p-12 font-serif leading-relaxed relative min-h-[600px]" style={{ backgroundColor: '#f5e6c8', color: '#1a1a1a' }}>
-                    <div className="relative z-10 markdown-report">
-                        <ReactMarkdown>{report}</ReactMarkdown>
-                        {isStreaming && (
-                            <span className="inline-block w-2 h-5 bg-primary/60 animate-pulse ml-1 align-middle rounded-sm" />
-                        )}
-                    </div>
-
-                    {/* Footer Decoration */}
-                    <div className="mt-12 pt-8 text-center flex items-center justify-center gap-4 text-xs tracking-widest uppercase" style={{ borderTop: '1px solid rgba(139, 69, 19, 0.2)', color: 'rgba(100, 80, 60, 0.6)' }}>
-                        <span className="h-px w-8" style={{ backgroundColor: 'rgba(139, 69, 19, 0.2)' }} />
-                        Vedic Jyotish • Sacred Calculations
-                        <span className="h-px w-8" style={{ backgroundColor: 'rgba(139, 69, 19, 0.2)' }} />
-                    </div>
-                </div>
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="max-w-4xl mx-auto"
+    >
+      <div className="glass-parchment rounded-3xl vedic-border shadow-2xl overflow-hidden relative">
+        {/* Ornamental Header */}
+        <div className="bg-primary/10 border-b border-primary/20 p-6 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-primary/20 rounded-lg text-primary">
+              <Sparkles className="w-6 h-6" />
             </div>
-        </motion.div>
-    );
+            <h2 className="text-2xl font-heading text-primary gold-glow">
+              Celestial Insight Report
+            </h2>
+          </div>
+          {!isStreaming && report && (
+            <button
+              onClick={handleDownload}
+              className="group flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground font-heading text-xs rounded-full hover:shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            >
+              <Printer className="w-4 h-4" /> Download PDF
+            </button>
+          )}
+        </div>
+
+        {/* Report Content */}
+        <div
+          id="vedic-report-content"
+          className="p-8 md:p-12 font-serif leading-relaxed relative min-h-[600px]"
+          style={{ backgroundColor: "#f5e6c8", color: "#1a1a1a" }}
+        >
+          <div className="relative z-10 markdown-report">
+            <ReactMarkdown>{report}</ReactMarkdown>
+            {isStreaming && (
+              <span className="inline-block w-2 h-5 bg-primary/60 animate-pulse ml-1 align-middle rounded-sm" />
+            )}
+          </div>
+
+          {/* Footer Decoration */}
+          <div
+            className="mt-12 pt-8 text-center flex items-center justify-center gap-4 text-xs tracking-widest uppercase"
+            style={{
+              borderTop: "1px solid rgba(139, 69, 19, 0.2)",
+              color: "rgba(100, 80, 60, 0.6)",
+            }}
+          >
+            <span className="h-px w-8" style={{ backgroundColor: "rgba(139, 69, 19, 0.2)" }} />
+            Vedic Jyotish • Sacred Calculations
+            <span className="h-px w-8" style={{ backgroundColor: "rgba(139, 69, 19, 0.2)" }} />
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
 }

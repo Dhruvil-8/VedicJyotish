@@ -1,27 +1,28 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  MessageSquare,
-  ExternalLink,
-  Send,
-  Copy,
+  Briefcase,
   Check,
-  RotateCcw,
-  Sparkles,
+  Clock,
+  Coins,
+  Compass,
+  Copy,
+  ExternalLink,
+  Heart,
+  MessageSquare,
   Mic,
   MicOff,
-  Briefcase,
-  Heart,
-  Coins,
+  RotateCcw,
+  Send,
   ShieldAlert,
-  Clock,
-  Compass,
+  Sparkles,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { chatWithAstrologerStream } from "../ui/api";
 import { useToast } from "../../hooks/useToast";
+import { chatWithAstrologerStream } from "../ui/api";
 
 interface ChatPanelProps {
   chartData: any;
@@ -37,12 +38,14 @@ const PROMPT_SUGGESTIONS = [
   {
     icon: Heart,
     category: "Relationships",
-    prompt: "What are the marriage, relationship timing, and spousal indicators in my D1 & D9 charts?",
+    prompt:
+      "What are the marriage, relationship timing, and spousal indicators in my D1 & D9 charts?",
   },
   {
     icon: Coins,
     category: "Wealth",
-    prompt: "What financial potentials, wealth-generating yogas, or income streams exist in my chart?",
+    prompt:
+      "What financial potentials, wealth-generating yogas, or income streams exist in my chart?",
   },
   {
     icon: Clock,
@@ -52,19 +55,18 @@ const PROMPT_SUGGESTIONS = [
   {
     icon: ShieldAlert,
     category: "Doshas & Health",
-    prompt: "Are there any sensitive planetary afflictions, doshas, or health vulnerabilities to be mindful of?",
+    prompt:
+      "Are there any sensitive planetary afflictions, doshas, or health vulnerabilities to be mindful of?",
   },
   {
     icon: Compass,
     category: "Soul Purpose",
-    prompt: "What is my core life purpose and spiritual direction according to my Atmakaraka and Lagna?",
+    prompt:
+      "What is my core life purpose and spiritual direction according to my Atmakaraka and Lagna?",
   },
 ];
 
-export default function ChatPanel({
-  chartData,
-  selectedLanguage,
-}: ChatPanelProps) {
+export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProps) {
   const [chatHistory, setChatHistory] = useState<any[]>([]);
   const [userQuestion, setUserQuestion] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
@@ -83,7 +85,7 @@ export default function ChatPanel({
   const ascSign = chartData?.ascendant?.sign || "Lagna";
   const moonSign = chartData?.moon_intelligence?.sign || "Moon";
   const moonNakshatra = chartData?.moon_intelligence?.nakshatra || "";
-  
+
   // Safely find current active dasha
   const currentDashaLord = chartData?.vimshottari_timeline?.[0]?.lord || "";
 
@@ -189,12 +191,15 @@ export default function ChatPanel({
             { role: "model", text: err || "Error connecting to the celestial spheres." },
           ]);
           setChatLoading(false);
-        }
+        },
       );
     } catch (e: any) {
       setChatHistory([
         ...updatedHistory,
-        { role: "model", text: e?.message || "Error connecting to the celestial spheres. Please try again." },
+        {
+          role: "model",
+          text: e?.message || "Error connecting to the celestial spheres. Please try again.",
+        },
       ]);
       setChatLoading(false);
     }
@@ -219,7 +224,7 @@ export default function ChatPanel({
 
   const handleExport = () => {
     const header = `Vedic Jyotish — AI Astrologer Consultation\nGenerated: ${new Date().toLocaleString()}\nNative Chart: Ascendant ${ascSign}, Moon in ${moonSign} (${moonNakshatra})\n${"═".repeat(
-      60
+      60,
     )}\n\n`;
     const content = chatHistory
       .map((m) => `[${m.role === "user" ? "You" : "Rishi Jyotishi"}]:\n${m.text}\n`)
@@ -237,7 +242,6 @@ export default function ChatPanel({
     <div className="w-full animate-fadeIn">
       {/* Modern Full-Height Conversational Window */}
       <div className="glass-parchment rounded-2xl md:rounded-3xl border border-primary/20 shadow-2xl flex flex-col h-[calc(100dvh-200px)] min-h-[520px] max-w-5xl mx-auto overflow-hidden">
-        
         {/* Top Header: Astrologer Status & Chart Intelligence Badge */}
         <div className="px-4 py-3.5 bg-background/60 border-b border-primary/15 flex items-center justify-between gap-3 backdrop-blur-md">
           <div className="flex items-center gap-3">
@@ -317,11 +321,13 @@ export default function ChatPanel({
             </div>
             <div className="bg-card/70 border border-primary/15 p-4 rounded-2xl rounded-tl-xs shadow-sm font-serif text-sm text-foreground leading-relaxed">
               <p>
-                Namaste. I have cast and analyzed your <strong>{ascSign}</strong> Ascendant chart with the Moon placed in <strong>{moonSign}</strong>
+                Namaste. I have cast and analyzed your <strong>{ascSign}</strong> Ascendant chart
+                with the Moon placed in <strong>{moonSign}</strong>
                 {moonNakshatra ? ` (${moonNakshatra})` : ""}.
               </p>
               <p className="mt-1.5 text-muted-foreground text-xs">
-                Ask me any question regarding your career, relationship timing, wealth yogas, health, or current Mahadasha period.
+                Ask me any question regarding your career, relationship timing, wealth yogas,
+                health, or current Mahadasha period.
               </p>
             </div>
           </motion.div>
@@ -440,7 +446,8 @@ export default function ChatPanel({
         <div className="p-3 md:p-4 bg-background/60 border-t border-primary/15 backdrop-blur-md">
           {chatLimitReached ? (
             <div className="text-center py-2.5 px-4 rounded-xl bg-muted/40 border border-border/40 text-xs text-muted-foreground font-serif">
-              You have used all {MAX_QUESTIONS} consultation questions for this session. Explore the <strong>Celestial Report</strong> tab for an extensive 3-page reading.
+              You have used all {MAX_QUESTIONS} consultation questions for this session. Explore the{" "}
+              <strong>Celestial Report</strong> tab for an extensive 3-page reading.
             </div>
           ) : (
             <>
@@ -500,7 +507,6 @@ export default function ChatPanel({
             </span>
           </div>
         </div>
-
       </div>
     </div>
   );

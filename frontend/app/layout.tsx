@@ -2,6 +2,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Libre_Baskerville } from "next/font/google";
 import "./globals.css";
+import Providers from "./components/Providers";
 import { ToastProvider } from "./hooks/useToast";
 
 const cinzel = Cinzel({
@@ -19,7 +20,8 @@ const libreBaskerville = Libre_Baskerville({
 export const metadata: Metadata = {
   metadataBase: new URL("https://vedic-jyotish.vercel.app"),
   title: "Vedic Jyotish | Ancient Wisdom, Modern Insight",
-  description: "Personalized Vedic Jyotish analysis powered by AI and precise astronomical calculations.",
+  description:
+    "Personalized Vedic Jyotish analysis powered by AI and precise astronomical calculations.",
   keywords: [
     "Vedic astrology",
     "Kundli",
@@ -43,14 +45,15 @@ export const metadata: Metadata = {
     "Online Jyotish free Kundali matching",
     "Auspicious & Significant Yogas",
     "16 divisional charts",
-    "Rishi AI"
+    "Rishi AI",
   ],
   alternates: {
     canonical: "/",
   },
   openGraph: {
     title: "Vedic Jyotish | AI-Powered Birth Chart Analysis",
-    description: "Discover your karmic path with precise astronomical calculations and AI analysis based on ancient Vedic astrology (Jyotisha) traditions.",
+    description:
+      "Discover your karmic path with precise astronomical calculations and AI analysis based on ancient Vedic astrology (Jyotisha) traditions.",
     url: "https://vedic-jyotish.vercel.app",
     siteName: "Vedic Jyotish",
     locale: "en_US",
@@ -67,7 +70,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Vedic Jyotish | AI Astrologer",
-    description: "Vedic astrological analysis powered by high-precision ephemeris and artificial intelligence.",
+    description:
+      "Vedic astrological analysis powered by high-precision ephemeris and artificial intelligence.",
     images: ["/logo.png"],
   },
   verification: {
@@ -99,10 +103,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${cinzel.variable} ${libreBaskerville.variable} antialiased`}
-      >
-        <ToastProvider>{children}</ToastProvider>
+      <body className={`${cinzel.variable} ${libreBaskerville.variable} antialiased`}>
+        <Providers>
+          <ToastProvider>{children}</ToastProvider>
+        </Providers>
       </body>
     </html>
   );

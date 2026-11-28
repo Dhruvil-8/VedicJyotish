@@ -1,50 +1,111 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import {
-  Compass,
-  Clock,
-  MapPin,
-  Sparkles,
+  Activity,
   AlertTriangle,
-  CheckCircle2,
-  XCircle,
   Briefcase,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Compass,
   Heart,
   Home,
-  Activity,
-  Calendar,
-  ChevronRight,
-  ShieldAlert,
-  User,
+  MapPin,
   Moon,
+  ShieldAlert,
+  Sparkles,
   Star,
+  User,
+  XCircle,
 } from "lucide-react";
-import { calculateMuhurtha, MuhurthaResponse } from "../ui/api";
-import { getCachedLocation } from "../../lib/locationCache";
+import React, { useEffect, useState } from "react";
 import { useToast } from "../../hooks/useToast";
+import { getCachedLocation } from "../../lib/locationCache";
+import { calculateMuhurtha, type MuhurthaResponse } from "../ui/api";
 
 export const NAKSHATRAS_LIST = [
-  "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
-  "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni",
-  "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
-  "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha",
-  "Purva Bhadrapada", "Uttara Bhadrapada", "Revati",
+  "Ashwini",
+  "Bharani",
+  "Krittika",
+  "Rohini",
+  "Mrigashira",
+  "Ardra",
+  "Punarvasu",
+  "Pushya",
+  "Ashlesha",
+  "Magha",
+  "Purva Phalguni",
+  "Uttara Phalguni",
+  "Hasta",
+  "Chitra",
+  "Swati",
+  "Vishakha",
+  "Anuradha",
+  "Jyeshtha",
+  "Mula",
+  "Purva Ashadha",
+  "Uttara Ashadha",
+  "Shravana",
+  "Dhanishta",
+  "Shatabhisha",
+  "Purva Bhadrapada",
+  "Uttara Bhadrapada",
+  "Revati",
 ];
 
 export const SIGNS_LIST = [
-  "Aries", "Taurus", "Gemini", "Cancer",
-  "Leo", "Virgo", "Libra", "Scorpio",
-  "Sagittarius", "Capricorn", "Aquarius", "Pisces",
+  "Aries",
+  "Taurus",
+  "Gemini",
+  "Cancer",
+  "Leo",
+  "Virgo",
+  "Libra",
+  "Scorpio",
+  "Sagittarius",
+  "Capricorn",
+  "Aquarius",
+  "Pisces",
 ];
 
 const ACTIVITIES = [
-  { id: "general", label: "General Auspiciousness", icon: Sparkles, desc: "General daily tasks, signing documents & prayers" },
-  { id: "travel", label: "Travel & Relocation", icon: Compass, desc: "Journeys, flights, road trips & change of residence" },
-  { id: "business", label: "Business & Commerce", icon: Briefcase, desc: "New contracts, ventures, trading & investments" },
-  { id: "marriage", label: "Marriage & Alliances", icon: Heart, desc: "Engagements, wedding muhurtas & relationship accords" },
-  { id: "property", label: "Property & Real Estate", icon: Home, desc: "Land purchases, Griha Pravesh & registrations" },
-  { id: "medical", label: "Medical & Healing", icon: Activity, desc: "Surgeries, therapy initiation & starting treatments" },
+  {
+    id: "general",
+    label: "General Auspiciousness",
+    icon: Sparkles,
+    desc: "General daily tasks, signing documents & prayers",
+  },
+  {
+    id: "travel",
+    label: "Travel & Relocation",
+    icon: Compass,
+    desc: "Journeys, flights, road trips & change of residence",
+  },
+  {
+    id: "business",
+    label: "Business & Commerce",
+    icon: Briefcase,
+    desc: "New contracts, ventures, trading & investments",
+  },
+  {
+    id: "marriage",
+    label: "Marriage & Alliances",
+    icon: Heart,
+    desc: "Engagements, wedding muhurtas & relationship accords",
+  },
+  {
+    id: "property",
+    label: "Property & Real Estate",
+    icon: Home,
+    desc: "Land purchases, Griha Pravesh & registrations",
+  },
+  {
+    id: "medical",
+    label: "Medical & Healing",
+    icon: Activity,
+    desc: "Surgeries, therapy initiation & starting treatments",
+  },
 ];
 
 const DIRECTIONS = [
@@ -79,7 +140,9 @@ export function MuhurthaSection({
   const [activity, setActivity] = useState<string>("travel");
   const [direction, setDirection] = useState<string>("east");
   const [city, setCity] = useState<any>(initialCity || getCachedLocation());
-  const [personalize, setPersonalize] = useState<boolean>(Boolean(birthMoonNakshatra || birthMoonSign));
+  const [personalize, setPersonalize] = useState<boolean>(
+    Boolean(birthMoonNakshatra || birthMoonSign),
+  );
   const [moonNakshatra, setMoonNakshatra] = useState<string>(birthMoonNakshatra || "");
   const [moonSign, setMoonSign] = useState<string>(birthMoonSign || "");
   const [loading, setLoading] = useState<boolean>(false);
@@ -165,7 +228,8 @@ export function MuhurthaSection({
           Muhurtha Decision Engine (शुभ मुहूर्त)
         </h2>
         <p className="text-xs sm:text-sm text-muted-foreground font-serif max-w-2xl mx-auto">
-          Evaluate auspicious timing for pivotal endeavors using authentic Shastric rules, Directional Shoola, Rahu Kalam, and Abhijit Muhurta gates.
+          Evaluate auspicious timing for pivotal endeavors using authentic Shastric rules,
+          Directional Shoola, Rahu Kalam, and Abhijit Muhurta gates.
         </p>
       </div>
 
@@ -191,7 +255,9 @@ export function MuhurthaSection({
                       : "bg-card/40 border-border/30 hover:border-primary/30 text-foreground/80 hover:bg-card/70"
                   }`}
                 >
-                  <Icon className={`w-5 h-5 ${isSelected ? "text-primary" : "text-muted-foreground"}`} />
+                  <Icon
+                    className={`w-5 h-5 ${isSelected ? "text-primary" : "text-muted-foreground"}`}
+                  />
                   <div>
                     <span className="font-heading text-xs font-bold block leading-tight">
                       {act.label}
@@ -379,11 +445,15 @@ export function MuhurthaSection({
                 <span className="text-xs font-heading text-secondary uppercase tracking-widest">
                   Electional Assessment
                 </span>
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-heading font-bold border ${getQualityBadgeColor(result.quality)}`}>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-heading font-bold border ${getQualityBadgeColor(result.quality)}`}
+                >
                   {result.quality}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-card/60 border border-border/30 text-muted-foreground">
-                  {result.tarabala || result.chandrabala ? "Vyakti-Vishesh (Personalized)" : "Samanya (Universal)"}
+                  {result.tarabala || result.chandrabala
+                    ? "Vyakti-Vishesh (Personalized)"
+                    : "Samanya (Universal)"}
                 </span>
               </div>
               <h3 className="text-xl sm:text-2xl font-heading text-foreground font-bold">
@@ -404,8 +474,8 @@ export function MuhurthaSection({
                     result.score >= 70
                       ? "bg-emerald-500"
                       : result.score >= 45
-                      ? "bg-amber-500"
-                      : "bg-rose-500"
+                        ? "bg-amber-500"
+                        : "bg-rose-500"
                   }`}
                   style={{ width: `${Math.max(5, result.score)}%` }}
                 />
@@ -424,27 +494,32 @@ export function MuhurthaSection({
                   </span>
                 </div>
                 <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary">
-                  Natal Moon: {result.tarabala?.janma_nakshatra || moonNakshatra} ({result.chandrabala?.janma_sign || moonSign})
+                  Natal Moon: {result.tarabala?.janma_nakshatra || moonNakshatra} (
+                  {result.chandrabala?.janma_sign || moonSign})
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Tarabala Card */}
                 {result.tarabala && (
-                  <div className={`p-3.5 rounded-xl border space-y-1.5 ${
-                    result.tarabala.is_favorable
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-foreground"
-                      : "bg-rose-500/10 border-rose-500/30 text-foreground"
-                  }`}>
+                  <div
+                    className={`p-3.5 rounded-xl border space-y-1.5 ${
+                      result.tarabala.is_favorable
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-foreground"
+                        : "bg-rose-500/10 border-rose-500/30 text-foreground"
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-heading uppercase tracking-wide text-muted-foreground">
                         Tarabala (ताराबल • Star Strength)
                       </span>
-                      <span className={`text-[10px] font-heading font-bold px-2 py-0.5 rounded-full border ${
-                        result.tarabala.is_favorable
-                          ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-600 dark:text-emerald-300"
-                          : "bg-rose-500/20 border-rose-500/40 text-rose-600 dark:text-rose-300"
-                      }`}>
+                      <span
+                        className={`text-[10px] font-heading font-bold px-2 py-0.5 rounded-full border ${
+                          result.tarabala.is_favorable
+                            ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-600 dark:text-emerald-300"
+                            : "bg-rose-500/20 border-rose-500/40 text-rose-600 dark:text-rose-300"
+                        }`}
+                      >
                         {result.tarabala.is_favorable ? "Auspicious Tara" : "Afflicted Tara"}
                       </span>
                     </div>
@@ -459,27 +534,36 @@ export function MuhurthaSection({
 
                 {/* Chandrabala Card */}
                 {result.chandrabala && (
-                  <div className={`p-3.5 rounded-xl border space-y-1.5 ${
-                    result.chandrabala.is_favorable
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-foreground"
-                      : "bg-rose-500/10 border-rose-500/30 text-foreground"
-                  }`}>
+                  <div
+                    className={`p-3.5 rounded-xl border space-y-1.5 ${
+                      result.chandrabala.is_favorable
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-foreground"
+                        : "bg-rose-500/10 border-rose-500/30 text-foreground"
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-heading uppercase tracking-wide text-muted-foreground">
                         Chandrabala (चंद्रबल • Lunar Strength)
                       </span>
-                      <span className={`text-[10px] font-heading font-bold px-2 py-0.5 rounded-full border ${
-                        result.chandrabala.house_from_moon === 8
-                          ? "bg-rose-600 text-white border-rose-700 animate-pulse"
+                      <span
+                        className={`text-[10px] font-heading font-bold px-2 py-0.5 rounded-full border ${
+                          result.chandrabala.house_from_moon === 8
+                            ? "bg-rose-600 text-white border-rose-700 animate-pulse"
+                            : result.chandrabala.is_favorable
+                              ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-600 dark:text-emerald-300"
+                              : "bg-rose-500/20 border-rose-500/40 text-rose-600 dark:text-rose-300"
+                        }`}
+                      >
+                        {result.chandrabala.house_from_moon === 8
+                          ? "Ashtama Chandra (Avoid)"
                           : result.chandrabala.is_favorable
-                          ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-600 dark:text-emerald-300"
-                          : "bg-rose-500/20 border-rose-500/40 text-rose-600 dark:text-rose-300"
-                      }`}>
-                        {result.chandrabala.house_from_moon === 8 ? "Ashtama Chandra (Avoid)" : result.chandrabala.is_favorable ? "Auspicious House" : "Unfavorable House"}
+                            ? "Auspicious House"
+                            : "Unfavorable House"}
                       </span>
                     </div>
                     <div className="text-sm font-heading font-bold text-foreground">
-                      House {result.chandrabala.house_from_moon} from Natal Moon ({result.chandrabala.transit_sign})
+                      House {result.chandrabala.house_from_moon} from Natal Moon (
+                      {result.chandrabala.transit_sign})
                     </div>
                     <p className="text-xs font-sans leading-relaxed text-foreground/85">
                       {result.chandrabala.description}
@@ -493,13 +577,17 @@ export function MuhurthaSection({
           {/* Key Celestial Timing Gates */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Rahu Kalam Gate */}
-            <div className={`p-4 rounded-2xl border flex items-center justify-between ${
-              result.active_rahu_kalam
-                ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
-                : "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-            }`}>
+            <div
+              className={`p-4 rounded-2xl border flex items-center justify-between ${
+                result.active_rahu_kalam
+                  ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
+                  : "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
               <div className="space-y-0.5">
-                <span className="text-[10px] font-heading uppercase tracking-wide block">Rahu Kalam Gate</span>
+                <span className="text-[10px] font-heading uppercase tracking-wide block">
+                  Rahu Kalam Gate
+                </span>
                 <span className="text-xs font-heading font-bold block">
                   {result.active_rahu_kalam ? "Active (Inauspicious)" : "Clear (Free from Rahu)"}
                 </span>
@@ -512,13 +600,17 @@ export function MuhurthaSection({
             </div>
 
             {/* Abhijit Muhurta Gate */}
-            <div className={`p-4 rounded-2xl border flex items-center justify-between ${
-              result.in_abhijit
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                : "bg-card/40 border-border/20 text-muted-foreground"
-            }`}>
+            <div
+              className={`p-4 rounded-2xl border flex items-center justify-between ${
+                result.in_abhijit
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                  : "bg-card/40 border-border/20 text-muted-foreground"
+              }`}
+            >
               <div className="space-y-0.5">
-                <span className="text-[10px] font-heading uppercase tracking-wide block">Abhijit Muhurta</span>
+                <span className="text-[10px] font-heading uppercase tracking-wide block">
+                  Abhijit Muhurta
+                </span>
                 <span className="text-xs font-heading font-bold block text-foreground">
                   {result.in_abhijit ? "Active (Midday Grace)" : "Inactive"}
                 </span>
@@ -531,13 +623,17 @@ export function MuhurthaSection({
             </div>
 
             {/* Brahma Muhurta Gate */}
-            <div className={`p-4 rounded-2xl border flex items-center justify-between ${
-              result.in_brahma_muhurta
-                ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-300"
-                : "bg-card/40 border-border/20 text-muted-foreground"
-            }`}>
+            <div
+              className={`p-4 rounded-2xl border flex items-center justify-between ${
+                result.in_brahma_muhurta
+                  ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-300"
+                  : "bg-card/40 border-border/20 text-muted-foreground"
+              }`}
+            >
               <div className="space-y-0.5">
-                <span className="text-[10px] font-heading uppercase tracking-wide block">Brahma Muhurta</span>
+                <span className="text-[10px] font-heading uppercase tracking-wide block">
+                  Brahma Muhurta
+                </span>
                 <span className="text-xs font-heading font-bold block text-foreground">
                   {result.in_brahma_muhurta ? "Active (Pre-dawn Radiance)" : "Inactive"}
                 </span>
@@ -553,9 +649,7 @@ export function MuhurthaSection({
                 <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span>Directional Shoola Alert (दिशा शूल)</span>
               </div>
-              <p className="text-xs text-foreground/90 font-serif">
-                {result.shoola_warning}
-              </p>
+              <p className="text-xs text-foreground/90 font-serif">{result.shoola_warning}</p>
               {result.shoola_mitigation && (
                 <div className="text-xs text-amber-900 dark:text-amber-200/90 font-sans pt-1 border-t border-amber-500/20">
                   <strong>Classical Shastric Mitigation:</strong> {result.shoola_mitigation}

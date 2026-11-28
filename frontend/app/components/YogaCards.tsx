@@ -1,8 +1,16 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  ChevronRight,
+  Sparkles,
+  Star,
+  X,
+} from "lucide-react";
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Star, AlertTriangle, Sparkles, BookOpen, X, CheckCircle2, ChevronRight } from "lucide-react";
 
 interface Yoga {
   name: string;
@@ -30,86 +38,114 @@ const YOGA_CLASSICAL_KNOWLEDGE: Record<
   "Gajakesari Yoga": {
     category: "Auspicious Raja / Dhana Yoga",
     source: "Brihat Parashara Hora Shastra (BPHS Ch. 36) & Phaladeepika",
-    condition: "Jupiter is in a Kendra (1st, 4th, 7th, or 10th house) from the Moon or Lagna, free from debilitation.",
-    mitigation: "If Jupiter or Moon is afflicted by Rahu or Saturn, the full fruits may be realized later in life after age 32.",
-    impact: "Bestows sharp intellect, magnetic speech, lasting reputation, leadership qualities, and unwavering protection in difficult times.",
+    condition:
+      "Jupiter is in a Kendra (1st, 4th, 7th, or 10th house) from the Moon or Lagna, free from debilitation.",
+    mitigation:
+      "If Jupiter or Moon is afflicted by Rahu or Saturn, the full fruits may be realized later in life after age 32.",
+    impact:
+      "Bestows sharp intellect, magnetic speech, lasting reputation, leadership qualities, and unwavering protection in difficult times.",
   },
   "Budhaditya Yoga": {
     category: "Nipuna / Intellect Yoga",
     source: "Saravali & Brihat Jataka",
-    condition: "Conjunction of the Sun and Mercury in the same sign (ideally beyond 3° to avoid deep combustion).",
-    mitigation: "If Mercury is deeply combust within 1°, intellectual prowess manifests more internally through analytical and research skills.",
-    impact: "Exceptional analytical prowess, administrative capability, eloquence in speech, and success in commerce, governance, or academia.",
+    condition:
+      "Conjunction of the Sun and Mercury in the same sign (ideally beyond 3° to avoid deep combustion).",
+    mitigation:
+      "If Mercury is deeply combust within 1°, intellectual prowess manifests more internally through analytical and research skills.",
+    impact:
+      "Exceptional analytical prowess, administrative capability, eloquence in speech, and success in commerce, governance, or academia.",
   },
   "Pancha Mahapurusha - Hamsa": {
     category: "Pancha Mahapurusha (Jupiter)",
     source: "BPHS Ch. 75 & Mantreswara's Phaladeepika",
-    condition: "Jupiter in exaltation (Cancer) or own sign (Sagittarius/Pisces) placed in a Kendra house (1, 4, 7, 10).",
+    condition:
+      "Jupiter in exaltation (Cancer) or own sign (Sagittarius/Pisces) placed in a Kendra house (1, 4, 7, 10).",
     mitigation: "Requires strong Ascendant lord to deliver maximum social and spiritual authority.",
-    impact: "Eminent wisdom, righteous character, universal respect, spiritual purity, and high academic or advisory status.",
+    impact:
+      "Eminent wisdom, righteous character, universal respect, spiritual purity, and high academic or advisory status.",
   },
   "Pancha Mahapurusha - Malavya": {
     category: "Pancha Mahapurusha (Venus)",
     source: "BPHS Ch. 75",
-    condition: "Venus in exaltation (Pisces) or own sign (Taurus/Libra) in a Kendra house (1, 4, 7, 10).",
+    condition:
+      "Venus in exaltation (Pisces) or own sign (Taurus/Libra) in a Kendra house (1, 4, 7, 10).",
     mitigation: "Weakened if aspected by intense malefic Mars/Rahu without benefic relief.",
-    impact: "Refined aesthetic taste, luxury, vehicle comforts, charismatic demeanor, artistic mastery, and happy conjugal life.",
+    impact:
+      "Refined aesthetic taste, luxury, vehicle comforts, charismatic demeanor, artistic mastery, and happy conjugal life.",
   },
   "Pancha Mahapurusha - Ruchaka": {
     category: "Pancha Mahapurusha (Mars)",
     source: "BPHS Ch. 75",
-    condition: "Mars in exaltation (Capricorn) or own sign (Aries/Scorpio) in a Kendra house (1, 4, 7, 10).",
+    condition:
+      "Mars in exaltation (Capricorn) or own sign (Aries/Scorpio) in a Kendra house (1, 4, 7, 10).",
     mitigation: "Needs disciplined channel to avoid excessive impulsiveness or impatience.",
-    impact: "Tremendous physical vitality, bold courage, military/executive leadership, land ownership, and triumph over competitors.",
+    impact:
+      "Tremendous physical vitality, bold courage, military/executive leadership, land ownership, and triumph over competitors.",
   },
   "Pancha Mahapurusha - Bhadra": {
     category: "Pancha Mahapurusha (Mercury)",
     source: "BPHS Ch. 75",
-    condition: "Mercury in exaltation (Virgo) or own sign (Gemini) in a Kendra house (1, 4, 7, 10).",
+    condition:
+      "Mercury in exaltation (Virgo) or own sign (Gemini) in a Kendra house (1, 4, 7, 10).",
     mitigation: "Strengthened further when aspected by Jupiter or unafflicted by malefic nodes.",
-    impact: "Genius-level mathematical and linguistic acumen, commercial mastery, strategic planning, and youthfulness.",
+    impact:
+      "Genius-level mathematical and linguistic acumen, commercial mastery, strategic planning, and youthfulness.",
   },
   "Pancha Mahapurusha - Sasa": {
     category: "Pancha Mahapurusha (Saturn)",
     source: "BPHS Ch. 75",
-    condition: "Saturn in exaltation (Libra) or own sign (Capricorn/Aquarius) in a Kendra house (1, 4, 7, 10).",
-    mitigation: "Results mature with patient perseverance, yielding lasting triumphs in the second half of life.",
-    impact: "Unshakable perseverance, mass appeal, mastery over organizations, deep philosophical maturity, and resilience.",
+    condition:
+      "Saturn in exaltation (Libra) or own sign (Capricorn/Aquarius) in a Kendra house (1, 4, 7, 10).",
+    mitigation:
+      "Results mature with patient perseverance, yielding lasting triumphs in the second half of life.",
+    impact:
+      "Unshakable perseverance, mass appeal, mastery over organizations, deep philosophical maturity, and resilience.",
   },
   "Vipareeta Raja Yoga": {
     category: "Special Protective Raja Yoga",
     source: "Uttara Kalamrita (Kalidasa)",
-    condition: "Lords of Dusthana houses (6th, 8th, 12th) placed exclusively in 6th, 8th, or 12th houses without Kendra/Trikona connection.",
-    mitigation: "Lords should ideally be free from Kendra lords' conjunctions to preserve pure Vipareeta status.",
-    impact: "Rise to unexpected triumph and sudden fortune arising out of adversities, competitors' missteps, or crisis resolutions.",
+    condition:
+      "Lords of Dusthana houses (6th, 8th, 12th) placed exclusively in 6th, 8th, or 12th houses without Kendra/Trikona connection.",
+    mitigation:
+      "Lords should ideally be free from Kendra lords' conjunctions to preserve pure Vipareeta status.",
+    impact:
+      "Rise to unexpected triumph and sudden fortune arising out of adversities, competitors' missteps, or crisis resolutions.",
   },
   "Dharma Karmadhipati Yoga": {
     category: "Supreme Raja Yoga",
     source: "BPHS Ch. 34 & Jataka Parijata",
-    condition: "Mutual conjunction, aspect, or mutual reception between the 9th lord (Dharma) and 10th lord (Karma).",
+    condition:
+      "Mutual conjunction, aspect, or mutual reception between the 9th lord (Dharma) and 10th lord (Karma).",
     mitigation: "Most powerful when placed in Kendra or Trikona houses.",
-    impact: "Harmonious blend of righteousness and career authority, widespread renown, ethical governance, and immense fortune.",
+    impact:
+      "Harmonious blend of righteousness and career authority, widespread renown, ethical governance, and immense fortune.",
   },
   "Chandra Mangala Yoga": {
     category: "Dhana / Financial Enterprise Yoga",
     source: "Saravali",
     condition: "Conjunction or mutual opposition (1/7 axis) between Moon and Mars.",
-    mitigation: "Benefic influence softens emotional temperament while channeling drive toward constructive enterprise.",
-    impact: "High commercial enterprise, financial acumen, earnings through independent initiatives, real estate, and trade.",
+    mitigation:
+      "Benefic influence softens emotional temperament while channeling drive toward constructive enterprise.",
+    impact:
+      "High commercial enterprise, financial acumen, earnings through independent initiatives, real estate, and trade.",
   },
   "Kala Sarpa Dosha": {
     category: "Karmic Axis Enclosure",
     source: "Traditional Jyotish Shastras",
     condition: "All seven traditional planets hemmed between Rahu and Ketu axis.",
-    mitigation: "If any planet is conjunct Rahu/Ketu or beyond the axis (Kala Amrita), or after age 33, the intense focus yields exceptional achievements.",
-    impact: "Initial intense struggles and karmic hurdles followed by profound breakthroughs and unconventional success.",
+    mitigation:
+      "If any planet is conjunct Rahu/Ketu or beyond the axis (Kala Amrita), or after age 33, the intense focus yields exceptional achievements.",
+    impact:
+      "Initial intense struggles and karmic hurdles followed by profound breakthroughs and unconventional success.",
   },
   "Manglik / Kuja Dosha": {
     category: "Martial Energy Alignment",
     source: "Brihat Parashara Hora Shastra",
     condition: "Mars placed in houses 1, 2, 4, 7, 8, or 12 from Lagna, Moon, or Venus.",
-    mitigation: "Mars in own sign (Aries/Scorpio), exalted (Capricorn), conjunct Jupiter, or in mutual matching with a partner's Mars neutralizes friction.",
-    impact: "High passion, directness, and dynamism in relationships requiring constructive communication and energetic balance.",
+    mitigation:
+      "Mars in own sign (Aries/Scorpio), exalted (Capricorn), conjunct Jupiter, or in mutual matching with a partner's Mars neutralizes friction.",
+    impact:
+      "High passion, directness, and dynamism in relationships requiring constructive communication and energetic balance.",
   },
 };
 
@@ -181,7 +217,10 @@ export default function YogaCards({ yogas, className }: YogaCardsProps) {
               </div>
 
               <div className="mt-3 pt-2 border-t border-border/20 flex items-center justify-between text-[10px] font-serif text-muted-foreground">
-                <span>{knowledge?.category || (isBenefic ? "Classical Benefic Yoga" : "Dosha Combination")}</span>
+                <span>
+                  {knowledge?.category ||
+                    (isBenefic ? "Classical Benefic Yoga" : "Dosha Combination")}
+                </span>
                 <span className="text-primary font-heading font-semibold group-hover:underline">
                   View Rules →
                 </span>
@@ -272,7 +311,8 @@ export default function YogaCards({ yogas, className }: YogaCardsProps) {
                     {/* Mitigation & Bhanga Factors */}
                     <div className="p-3 bg-card/60 rounded-xl border border-border/30 space-y-1">
                       <div className="text-[10px] font-heading uppercase text-muted-foreground font-bold flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-secondary" /> Mitigation & Nuance (Bhanga)
+                        <CheckCircle2 className="w-3.5 h-3.5 text-secondary" /> Mitigation & Nuance
+                        (Bhanga)
                       </div>
                       <p className="text-foreground/90 leading-relaxed">
                         {knowledge?.mitigation ||
