@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 declare global {
   interface Window {
@@ -25,6 +25,7 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 export default function TurnstileWidget() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     if (!SITE_KEY) return;
@@ -33,11 +34,14 @@ export default function TurnstileWidget() {
 
     const verifyToken = async (token: string) => {
       try {
-        await fetch("/api/turnstile", {
+        const res = await fetch("/api/turnstile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
+        if (res.ok && !cancelled) {
+          setVerified(true);
+        }
       } catch {
         // Silent retry on next challenge cycle
       }
@@ -52,6 +56,7 @@ export default function TurnstileWidget() {
           void verifyToken(token);
         },
         "expired-callback": () => {
+          if (!cancelled) setVerified(false);
           if (widgetIdRef.current && window.turnstile) {
             window.turnstile.reset(widgetIdRef.current);
           }
@@ -88,5 +93,10 @@ export default function TurnstileWidget() {
 
   if (!SITE_KEY) return null;
 
-  return <div ref={containerRef} className="fixed bottom-2 right-2 z-50" />;
+  return (
+    <div
+      ref={containerRef}
+      className={verified ? "hidden" : "fixed bottom-2 right-2 z-50"}
+    />
+  );
 }
