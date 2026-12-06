@@ -19,5 +19,21 @@
       "type": "image/png",
       "purpose": "maskable any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live Vedic Clock & Muhurta",
+      "short_name": "Vedic Clock",
+      "description": "Open compact live Ishta Kala, Choghadiya, Hora & Rahu Kaal widget",
+      "url": "/widget",
+      "icons": [{ "src": "/logo.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Daily Panchanga",
+      "short_name": "Panchanga",
+      "description": "View 24-hour Panchanga timeline and Hindu calendar",
+      "url": "/panchanga",
+      "icons": [{ "src": "/logo.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

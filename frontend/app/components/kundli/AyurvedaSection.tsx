@@ -1,23 +1,26 @@
 "use client";
 
+import React, { useState, useMemo } from "react";
 import {
-  CheckCircle2,
-  Clock,
-  Coffee,
-  Compass,
-  Droplets,
-  Flame,
-  Heart,
-  Info,
-  Moon,
-  ShieldAlert,
-  Sparkles,
-  Sun,
-  Utensils,
   Wind,
+  Flame,
+  Droplets,
+  Heart,
+  Sparkles,
+  ShieldAlert,
+  CheckCircle2,
+  Coffee,
+  Utensils,
+  Sun,
+  Moon,
+  Clock,
+  Compass,
+  Info,
 } from "lucide-react";
-import React, { useMemo, useState } from "react";
-import { type AyurvedicPrakriti, calculateAyurvedicPrakriti } from "../../lib/ayurvedaJyotish";
+import {
+  calculateAyurvedicPrakriti,
+  AyurvedicPrakriti,
+} from "../../lib/ayurvedaJyotish";
 
 interface AyurvedaSectionProps {
   ascSign: string;
@@ -26,7 +29,12 @@ interface AyurvedaSectionProps {
   ascLord?: string;
 }
 
-export function AyurvedaSection({ ascSign, moonSign, sunSign, ascLord }: AyurvedaSectionProps) {
+export function AyurvedaSection({
+  ascSign,
+  moonSign,
+  sunSign,
+  ascLord,
+}: AyurvedaSectionProps) {
   const [activeTab, setActiveTab] = useState<"summary" | "diet" | "dinacharya" | "agni">("summary");
 
   const prakriti: AyurvedicPrakriti = useMemo(() => {
@@ -135,8 +143,7 @@ export function AyurvedaSection({ ascSign, moonSign, sunSign, ascLord }: Ayurved
             />
           </div>
           <p className="text-[11px] text-foreground/75 font-sans leading-relaxed pt-1">
-            Governs physiological immunity (Ojas), physical stamina, joint lubrication, and
-            emotional calm.
+            Governs physiological immunity (Ojas), physical stamina, joint lubrication, and emotional calm.
           </p>
         </div>
       </div>
@@ -271,8 +278,7 @@ export function AyurvedaSection({ ascSign, moonSign, sunSign, ascLord }: Ayurved
               ))}
             </div>
             <p className="text-[11px] text-muted-foreground font-serif pt-1">
-              *Herbal Rasayanas should be integrated naturally as dietary spices or under the
-              guidance of a qualified Ayurvedic Vaidya.
+              *Herbal Rasayanas should be integrated naturally as dietary spices or under the guidance of a qualified Ayurvedic Vaidya.
             </p>
           </div>
         </div>
@@ -352,9 +358,7 @@ export function AyurvedaSection({ ascSign, moonSign, sunSign, ascLord }: Ayurved
               Vedic Agni Principle (जठराग्नि)
             </span>
             <p className="font-serif">
-              In Ayurvedic philosophy, optimal health depends not simply on what we ingest, but on
-              our cellular Agni&apos;s capacity to fully assimilate experiences, nutrients, and
-              emotions without leaving toxic metabolic residue (Ama).
+              In Ayurvedic philosophy, optimal health depends not simply on what we ingest, but on our cellular Agni&apos;s capacity to fully assimilate experiences, nutrients, and emotions without leaving toxic metabolic residue (Ama).
             </p>
           </div>
         </div>

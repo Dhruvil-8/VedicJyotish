@@ -14,9 +14,9 @@
  */
 
 export interface DoshaDistribution {
-  vata: number; // Percentage (0 - 100)
-  pitta: number; // Percentage (0 - 100)
-  kapha: number; // Percentage (0 - 100)
+  vata: number;   // Percentage (0 - 100)
+  pitta: number;  // Percentage (0 - 100)
+  kapha: number;  // Percentage (0 - 100)
 }
 
 export interface AyurvedicPrakriti {
@@ -111,7 +111,7 @@ export function calculateAyurvedicPrakriti(
   ascSign: string,
   moonSign: string,
   sunSign: string,
-  ascLord?: string,
+  ascLord?: string
 ): AyurvedicPrakriti {
   const resolvedAscLord = ascLord || SIGN_LORDS[ascSign] || "Mars";
 
@@ -126,9 +126,9 @@ export function calculateAyurvedicPrakriti(
   const moonW = SIGN_DOSHA_WEIGHTS[moonSign] || { vata: 33, pitta: 33, kapha: 34 };
   const sunW = SIGN_DOSHA_WEIGHTS[sunSign] || { vata: 33, pitta: 33, kapha: 34 };
 
-  const rawVata = lagnaW.vata * 0.35 + lordW.vata * 0.25 + moonW.vata * 0.2 + sunW.vata * 0.2;
-  const rawPitta = lagnaW.pitta * 0.35 + lordW.pitta * 0.25 + moonW.pitta * 0.2 + sunW.pitta * 0.2;
-  const rawKapha = lagnaW.kapha * 0.35 + lordW.kapha * 0.25 + moonW.kapha * 0.2 + sunW.kapha * 0.2;
+  const rawVata = lagnaW.vata * 0.35 + lordW.vata * 0.25 + moonW.vata * 0.20 + sunW.vata * 0.20;
+  const rawPitta = lagnaW.pitta * 0.35 + lordW.pitta * 0.25 + moonW.pitta * 0.20 + sunW.pitta * 0.20;
+  const rawKapha = lagnaW.kapha * 0.35 + lordW.kapha * 0.25 + moonW.kapha * 0.20 + sunW.kapha * 0.20;
 
   const total = rawVata + rawPitta + rawKapha || 1;
   const vata = Math.round((rawVata / total) * 100);
@@ -203,13 +203,8 @@ export function calculateAyurvedicPrakriti(
   const agniType = getAgniProfile(primaryDosha);
 
   // Dietary and lifestyle guidance
-  const {
-    strengths,
-    vulnerabilities,
-    dietaryGuidelines,
-    lifestyleDinacharya,
-    constitutionSummary,
-  } = getPrakritiProfileDetails(primaryDosha, secondaryDosha, ascSign);
+  const { strengths, vulnerabilities, dietaryGuidelines, lifestyleDinacharya, constitutionSummary } =
+    getPrakritiProfileDetails(primaryDosha, secondaryDosha, ascSign);
 
   return {
     prakritiName,
@@ -263,7 +258,7 @@ function getAgniProfile(primary: "Vata" | "Pitta" | "Kapha" | "Tridoshic") {
 function getPrakritiProfileDetails(
   primary: "Vata" | "Pitta" | "Kapha" | "Tridoshic",
   secondary?: "Vata" | "Pitta" | "Kapha",
-  ascSign?: string,
+  ascSign?: string
 ) {
   if (primary === "Vata") {
     return {
@@ -289,23 +284,13 @@ function getPrakritiProfileDetails(
           "Dry crackers, processed crisps, and excessive astringent raw beans",
           "Caffeine past midday that overstimulates delicate vata nerves",
         ],
-        beneficialHerbs: [
-          "Ashwagandha",
-          "Shatavari",
-          "Brahmi",
-          "Cardamom",
-          "Fresh Ginger",
-          "Sesame",
-        ],
+        beneficialHerbs: ["Ashwagandha", "Shatavari", "Brahmi", "Cardamom", "Fresh Ginger", "Sesame"],
       },
       lifestyleDinacharya: {
         idealWakeTime: "6:00 AM – 6:30 AM (gentle, unhurried morning rhythm)",
-        movementStyle:
-          "Grounding Hatha Yoga, tai chi, moderate walking, and mindful core stabilization (avoid frantic exhaustion)",
-        mindfulnessPractice:
-          "Nadi Shodhana (Alternate Nostril Breathing) and gentle warm sesame oil Abhyanga massage",
-        sleepGuidance:
-          "Prioritize warm herbal milk (with nutmeg) and lights-off by 10:30 PM to anchor restorative delta sleep",
+        movementStyle: "Grounding Hatha Yoga, tai chi, moderate walking, and mindful core stabilization (avoid frantic exhaustion)",
+        mindfulnessPractice: "Nadi Shodhana (Alternate Nostril Breathing) and gentle warm sesame oil Abhyanga massage",
+        sleepGuidance: "Prioritize warm herbal milk (with nutmeg) and lights-off by 10:30 PM to anchor restorative delta sleep",
       },
     };
   }
@@ -334,23 +319,13 @@ function getPrakritiProfileDetails(
           "Excessive sour vinegars, fermented alcohols, and overly salty condiments",
           "Extreme hot-temperature boiling beverages consumed hurriedly",
         ],
-        beneficialHerbs: [
-          "Amalaki (Amla)",
-          "Shatavari",
-          "Guduchi",
-          "Fennel Seeds",
-          "Coriander",
-          "Rose Petals",
-        ],
+        beneficialHerbs: ["Amalaki (Amla)", "Shatavari", "Guduchi", "Fennel Seeds", "Coriander", "Rose Petals"],
       },
       lifestyleDinacharya: {
         idealWakeTime: "5:30 AM – 6:00 AM (greet the gentle, cool morning air)",
-        movementStyle:
-          "Cooling swimming, non-competitive cycling, moonlit walks, and flowing, expansive yoga that avoids hyper-straining",
-        mindfulnessPractice:
-          "Sheetali & Sheetkari cooling pranayama and evening contemplative meditation to soothe the intellect",
-        sleepGuidance:
-          "Cool bedroom temperature with sandalwood or lavender diffuser; wind down screens 1 hour before sleep",
+        movementStyle: "Cooling swimming, non-competitive cycling, moonlit walks, and flowing, expansive yoga that avoids hyper-straining",
+        mindfulnessPractice: "Sheetali & Sheetkari cooling pranayama and evening contemplative meditation to soothe the intellect",
+        sleepGuidance: "Cool bedroom temperature with sandalwood or lavender diffuser; wind down screens 1 hour before sleep",
       },
     };
   }
@@ -379,24 +354,13 @@ function getPrakritiProfileDetails(
           "Refined white sugars, oily deep-fried doughs, and cold refrigerated leftovers",
           "Heavy late-night dinners consumed after 8:00 PM",
         ],
-        beneficialHerbs: [
-          "Trikatu (Ginger, Black Pepper, Pippali)",
-          "Tulsi",
-          "Turmeric",
-          "Punarnava",
-          "Guggulu",
-          "Cinnamon",
-        ],
+        beneficialHerbs: ["Trikatu (Ginger, Black Pepper, Pippali)", "Tulsi", "Turmeric", "Punarnava", "Guggulu", "Cinnamon"],
       },
       lifestyleDinacharya: {
-        idealWakeTime:
-          "Before sunrise (5:00 AM – 5:45 AM) to break through natural earth inertia before Kapha hours begin",
-        movementStyle:
-          "Vigorous, sweat-inducing exercise: brisk cardio, Power Vinyasa Yoga, hiking, and dynamic movement",
-        mindfulnessPractice:
-          "Bhastrika and Kapalabhati stimulating breathwork to ignite digestive Agni and clear bronchial pathways",
-        sleepGuidance:
-          "Avoid daytime napping; aim for 7 hours of high-quality nighttime rest without excessive slumber",
+        idealWakeTime: "Before sunrise (5:00 AM – 5:45 AM) to break through natural earth inertia before Kapha hours begin",
+        movementStyle: "Vigorous, sweat-inducing exercise: brisk cardio, Power Vinyasa Yoga, hiking, and dynamic movement",
+        mindfulnessPractice: "Bhastrika and Kapalabhati stimulating breathwork to ignite digestive Agni and clear bronchial pathways",
+        sleepGuidance: "Avoid daytime napping; aim for 7 hours of high-quality nighttime rest without excessive slumber",
       },
     };
   }
@@ -419,9 +383,7 @@ function getPrakritiProfileDetails(
         "Balanced six tastes (Sweet, Sour, Salty, Pungent, Bitter, Astringent) in daily meals",
         "Seasonal adaptation: warming in winter, cooling in summer, light in spring",
       ],
-      moderate: [
-        "Processed synthetic foods, highly artificial additives, and irregular meal schedules",
-      ],
+      moderate: ["Processed synthetic foods, highly artificial additives, and irregular meal schedules"],
       beneficialHerbs: ["Triphala", "Ashwagandha", "Amla", "Tulsi", "Turmeric"],
     },
     lifestyleDinacharya: {

@@ -1,5 +1,50 @@
-import type { NextRequest } from "next/server";
+import { NextRequest } from "next/server";
+import { handleChatStream, handleReportStream } from "@/app/lib/geminiStream";
 import { getTurnstileSecret, verifyHumanSession } from "@/app/lib/turnstile";
+
+const ALLOWED_GET_PATHS = new Set([
+  "search_city",
+  "health",
+  "api/v1/capabilities",
+]);
+
+const ALLOWED_POST_PATHS = new Set([
+  "calculate_chart",
+  "generate_report",
+  "chat_with_astrologer",
+  "calculate_transits",
+  "calculate_calendar",
+  "calculate_muhurtha",
+  "api/v1/match/compatibility",
+]);
+
+const AI_PROTECTED_PATHS = new Set([
+  "generate_report",
+  "chat_with_astrologer",
+]);
+
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+
+function isAllowedOrigin(req: NextRequest): boolean {
+  const reqHost = new URL(req.url).host.toLowerCase();
+  const origin = req.headers.get("origin");
+  if (origin) {
+    try {
+      return new URL(origin).host.toLowerCase() === reqHost;
+    } catch {
+      return false;
+    }
+  }
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).host.toLowerCase() === reqHost;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 // Configure Edge Runtime for Cloudflare Pages and Vercel Edge Functions
 export const runtime = "edge";
@@ -7,141 +52,222 @@ export const runtime = "edge";
 // Allow up to 60 seconds for long-running Server-Sent Events (SSE) AI report streaming
 export const maxDuration = 60;
 
-const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+/**
+ * Dynamically resolve the Gemini API Key from environment variables at request time.
+ * In Edge runtimes (Cloudflare Pages / Vercel Edge), direct static property access
+ * (e.g. process.env.GEMINI_API_KEY) is required so the Next.js compiler inlines
+ * and binds the variable properly.
+ */
+function getGeminiApiKey(): string {
+  const rawKey =
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GEMINI_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
+    process.env.GOOGLE_AI_KEY ||
+    (typeof globalThis !== "undefined" && (globalThis as any).GEMINI_API_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).GOOGLE_API_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).GEMINI_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).GOOGLE_GEMINI_API_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).GOOGLE_AI_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).__ENV__?.GEMINI_API_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).__ENV__?.GOOGLE_API_KEY) ||
+    "";
 
-const ALLOWED_GET_PATHS = new Set(["", "search_city", "api/v1/capabilities"]);
-
-const ALLOWED_POST_PATHS = new Set([
-  "calculate_chart",
-  "calculate_calendar",
-  "calculate_transits",
-  "calculate_muhurtha",
-  "api/v1/muhurtha",
-  "generate_report",
-  "chat_with_astrologer",
-  "api/v1/match/compatibility",
-  "api/v1/chart/full",
-  "api/v1/ai/chart-context",
-  "api/v1/chart/rasi",
-  "api/v1/chart/navamsa",
-  "api/v1/chart/varga",
-  "api/v1/chart/yogas",
-  "api/v1/chart/doshas",
-  "api/v1/chart/jaimini",
-  "api/v1/chart/argala",
-  "api/v1/chart/panchanga",
-  "api/v1/chart/ashtakavarga",
-  "api/v1/chart/dasha",
-  "api/v1/chart/dasha/chara",
-  "api/v1/chart/drishti",
-]);
-
-const AI_PROTECTED_PATHS = new Set(["generate_report", "chat_with_astrologer"]);
+  return String(rawKey || "").replace(/^["']|["']$/g, "").trim();
+}
 
 /**
- * Resolve backend URL dynamically per request (direct process.env.* access for Next.js compiler).
+ * Dynamically resolve the backend URL at request time.
  */
 function getBackendUrl(): string {
-  const raw = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:7860";
+  const raw =
+    process.env.BACKEND_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    (typeof globalThis !== "undefined" && (globalThis as any).BACKEND_URL) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).NEXT_PUBLIC_API_URL) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).__ENV__?.BACKEND_URL) ||
+    "http://127.0.0.1:7860";
+
   return String(raw).replace(/\/+$/, "");
 }
 
 /**
- * Resolve server-only API key dynamically per request (never exposed to browser).
+ * Dynamically resolve the server backend secret API key.
  */
 function getServerApiKey(): string {
-  const raw = process.env.API_SECRET_KEY || process.env.BACKEND_API_KEY || "";
-  return String(raw)
-    .replace(/^["']|["']$/g, "")
-    .trim();
+  const raw =
+    process.env.API_SECRET_KEY ||
+    process.env.BACKEND_API_KEY ||
+    (typeof globalThis !== "undefined" && (globalThis as any).API_SECRET_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).BACKEND_API_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).__ENV__?.API_SECRET_KEY) ||
+    "";
+
+  return String(raw || "").replace(/^["']|["']$/g, "").trim();
+}
+
+function isLocalUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "0.0.0.0" ||
+      parsed.hostname === "::1"
+    );
+  } catch {
+    return true;
+  }
 }
 
 /**
- * Redact accidental API keys, bearer tokens, or secret query parameters from logs and errors.
+ * Redact any accidental API keys or secrets from error logs and client responses.
  */
-function sanitizeError(msg: unknown): string {
+function sanitizeError(msg: any): string {
   if (!msg) return "";
   return String(msg)
     .replace(/AIza[0-9A-Za-z-_]{35}/g, "[REDACTED]")
-    .replace(/AQ\.[0-9A-Za-z-_]{20,}/g, "[REDACTED]")
-    .replace(/(?:key|apiKey|api_key|token|x-api-key)[=:]\s*["']?[^&\s"'}]+/gi, "key=[REDACTED]");
-}
-
-function isAllowedOrigin(req: NextRequest, reqOrigin: string): boolean {
-  const originHeader = req.headers.get("origin");
-  const refererHeader = req.headers.get("referer");
-  let candidate = originHeader?.trim() || "";
-  if (!candidate && refererHeader) {
-    try {
-      candidate = new URL(refererHeader).origin;
-    } catch {
-      return false;
-    }
-  }
-  if (!candidate) return false;
-  if (candidate === reqOrigin) return true;
-
-  const extra = (process.env.ALLOWED_ORIGINS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (extra.includes(candidate)) return true;
-
-  try {
-    const parsed = new URL(candidate);
-    const host = parsed.hostname.toLowerCase();
-    return (
-      host === "vedic-jyotish.vercel.app" ||
-      host === "vedicjyotish.pages.dev" ||
-      host.endsWith(".vedicjyotish.pages.dev") ||
-      host === "localhost" ||
-      host === "127.0.0.1"
-    );
-  } catch {
-    return false;
-  }
+    .replace(/(?:key|apiKey|api_key|token)[=:][\s]*["']?[^&\s"'\\}]+/gi, "key=[REDACTED]");
 }
 
 async function proxyRequest(
   req: NextRequest,
-  paramsPromise: Promise<{ path: string[] }>,
+  paramsPromise: Promise<{ path: string[] }>
 ): Promise<Response> {
   try {
     const resolvedParams = await Promise.resolve(paramsPromise);
     const path = resolvedParams?.path;
-    const subpath = Array.isArray(path) ? path.join("/") : "";
+    const subpath = Array.isArray(path) ? path.join("/") : (typeof path === "string" ? path : "");
 
-    // Enforce explicit subpath allowlist
-    if (req.method === "GET" && !ALLOWED_GET_PATHS.has(subpath)) {
-      return Response.json({ detail: "Endpoint not found." }, { status: 404 });
-    }
-    if (req.method === "POST" && !ALLOWED_POST_PATHS.has(subpath)) {
-      return Response.json({ detail: "Endpoint not found." }, { status: 404 });
-    }
-
-    const reqUrl = new URL(req.url);
-
-    // Enforce same-origin / allowlisted Origin or Referer on POST requests
-    if (req.method === "POST" && !isAllowedOrigin(req, reqUrl.origin)) {
-      return Response.json({ detail: "Forbidden: Invalid request origin." }, { status: 403 });
+    if (
+      !subpath ||
+      subpath.includes("..") ||
+      (req.method === "GET" && !ALLOWED_GET_PATHS.has(subpath)) ||
+      (req.method === "POST" && !ALLOWED_POST_PATHS.has(subpath)) ||
+      (req.method !== "GET" && req.method !== "POST")
+    ) {
+      return new Response(JSON.stringify({ detail: "Not found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      });
     }
 
-    // Enforce Cloudflare Turnstile human session on AI endpoints when configured
-    if (req.method === "POST" && AI_PROTECTED_PATHS.has(subpath)) {
+    if (req.method === "POST" && !isAllowedOrigin(req)) {
+      return new Response(JSON.stringify({ detail: "Forbidden origin" }), {
+        status: 403,
+        headers: { "content-type": "application/json" },
+      });
+    }
+
+    if (AI_PROTECTED_PATHS.has(subpath)) {
       const turnstileSecret = getTurnstileSecret();
       if (turnstileSecret) {
-        const cookieVal = req.cookies.get("vj_human")?.value || "";
-        const verified = await verifyHumanSession(cookieVal, turnstileSecret);
-        if (!verified) {
-          return Response.json(
-            { detail: "Human verification required. Please refresh or complete verification." },
-            { status: 403 },
+        const cookieVal = req.cookies.get("vj_human")?.value;
+        const ok = cookieVal
+          ? await verifyHumanSession(cookieVal, turnstileSecret)
+          : false;
+        if (!ok) {
+          return new Response(
+            JSON.stringify({
+              detail:
+                "Human verification required. Please refresh or complete the security check.",
+            }),
+            { status: 403, headers: { "content-type": "application/json" } }
           );
         }
       }
     }
 
-    const targetUrl = `${getBackendUrl()}/${subpath}${reqUrl.search}`;
+    // Read request body once safely so the body stream is never consumed twice
+    let reqBodyText = "";
+    let parsedBody: any = null;
+    if (req.method !== "GET") {
+      const contentLen = Number(req.headers.get("content-length") || "0");
+      if (contentLen > MAX_BODY_BYTES) {
+        return new Response(JSON.stringify({ detail: "Payload too large" }), {
+          status: 413,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      try {
+        reqBodyText = await req.text();
+        if (reqBodyText.length > MAX_BODY_BYTES) {
+          return new Response(JSON.stringify({ detail: "Payload too large" }), {
+            status: 413,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        if (reqBodyText) {
+          parsedBody = JSON.parse(reqBodyText);
+        }
+      } catch {}
+    }
+
+    // ─── Direct Serverless Gemini AI Handlers ──────────────────────────────
+    // If request is for AI report or chat, handle directly via Gemini API
+    const isAiStreaming =
+      subpath === "generate_report" || subpath === "chat_with_astrologer";
+
+    if (isAiStreaming) {
+      const geminiApiKey = getGeminiApiKey();
+
+      if (geminiApiKey) {
+        try {
+          const body = parsedBody || {};
+          if (subpath === "generate_report") {
+            return await handleReportStream(body, geminiApiKey);
+          } else if (subpath === "chat_with_astrologer") {
+            return await handleChatStream(
+              body.chart_data,
+              body.question,
+              body.history || [],
+              geminiApiKey
+            );
+          }
+        } catch (geminiErr: any) {
+          const sanitized = sanitizeError(geminiErr?.message || String(geminiErr));
+          console.error("Direct serverless Gemini handler failed:", sanitized);
+          return new Response(
+            `data: ${JSON.stringify({
+              error: `AI Service Error: ${sanitized}`,
+            })}\n\n`,
+            {
+              status: 200,
+              headers: {
+                "Content-Type": "text/event-stream; charset=utf-8",
+                "Cache-Control": "no-cache",
+                Connection: "keep-alive",
+              },
+            }
+          );
+        }
+      }
+
+      // If no Gemini API key is configured and backend URL points to localhost
+      // (which is unreachable in Cloudflare Pages / Edge serverless runtime)
+      const backendUrl = getBackendUrl();
+      if (isLocalUrl(backendUrl)) {
+        return new Response(
+          `data: ${JSON.stringify({
+            error:
+              "Gemini AI API key is not configured. Please add GEMINI_API_KEY or GOOGLE_API_KEY to your environment variables in Cloudflare Pages (under both Production and Preview scopes).",
+          })}\n\n`,
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "text/event-stream; charset=utf-8",
+              "Cache-Control": "no-cache",
+              Connection: "keep-alive",
+            },
+          }
+        );
+      }
+    }
+
+    const backendUrl = getBackendUrl();
+    const reqUrl = new URL(req.url);
+    const targetUrl = `${backendUrl}/${subpath}${reqUrl.search}`;
 
     const headers = new Headers();
     // Pass through relevant incoming headers
@@ -162,18 +288,8 @@ async function proxyRequest(
       headers,
     };
 
-    if (req.method !== "GET" && req.method !== "HEAD") {
-      const contentLength = Number(req.headers.get("content-length") || "0");
-      if (contentLength > MAX_BODY_BYTES) {
-        return Response.json({ detail: "Request body too large." }, { status: 413 });
-      }
-      const bodyText = await req.text();
-      if (bodyText.length > MAX_BODY_BYTES) {
-        return Response.json({ detail: "Request body too large." }, { status: 413 });
-      }
-      if (bodyText.length > 0) {
-        init.body = bodyText;
-      }
+    if (req.method !== "GET" && reqBodyText) {
+      init.body = reqBodyText;
     }
 
     const backendRes = await fetch(targetUrl, init);
@@ -191,31 +307,37 @@ async function proxyRequest(
       responseHeaders.set("x-accel-buffering", xAccelBuffering);
     }
 
-    // Cache safe read-only GET city lookups at the edge with stale-while-revalidate
-    if (req.method === "GET" && backendRes.ok && subpath === "search_city") {
-      responseHeaders.set("cache-control", "public, s-maxage=3600, stale-while-revalidate=300");
-    }
-
     return new Response(backendRes.body, {
       status: backendRes.status,
       statusText: backendRes.statusText,
       headers: responseHeaders,
     });
-  } catch (err: unknown) {
-    const sanitized = sanitizeError(err instanceof Error ? err.message : String(err));
+  } catch (err: any) {
+    const sanitized = sanitizeError(err?.message || String(err));
     console.error("Backend proxy error:", sanitized);
-    return Response.json(
-      { detail: "Backend service unreachable via server proxy." },
-      { status: 502 },
+    return new Response(
+      JSON.stringify({
+        detail: "Backend service unreachable via server proxy.",
+      }),
+      {
+        status: 502,
+        headers: { "content-type": "application/json" },
+      }
     );
   }
 }
 
-export async function GET(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ path: string[] }> }
+) {
   return proxyRequest(req, context.params);
 }
 
-export async function POST(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ path: string[] }> }
+) {
   return proxyRequest(req, context.params);
 }
 

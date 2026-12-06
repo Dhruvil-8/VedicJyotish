@@ -1,24 +1,14 @@
 // Vedic Jyotish — Ancient Wisdom, AI Insight (Secure Web & Mobile Architecture)
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Libre_Baskerville } from "next/font/google";
 import "./globals.css";
-import Providers from "./components/Providers";
 import { ToastProvider } from "./hooks/useToast";
+import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
+import TurnstileWidget from "./components/TurnstileWidget";
 
-const cinzel = Cinzel({
-  subsets: ["latin"],
-  variable: "--font-heading",
-  weight: ["400", "500", "600", "700"],
-});
-
-const libreBaskerville = Libre_Baskerville({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  weight: ["400", "700"],
-});
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vedicjyotish.pages.dev";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://vedic-jyotish.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: "Vedic Jyotish | Ancient Wisdom, Modern Insight",
   description:
     "Personalized Vedic Jyotish analysis powered by AI and precise astronomical calculations.",
@@ -54,7 +44,7 @@ export const metadata: Metadata = {
     title: "Vedic Jyotish | AI-Powered Birth Chart Analysis",
     description:
       "Discover your karmic path with precise astronomical calculations and AI analysis based on ancient Vedic astrology (Jyotisha) traditions.",
-    url: "https://vedic-jyotish.vercel.app",
+    url: SITE_URL,
     siteName: "Vedic Jyotish",
     locale: "en_US",
     type: "website",
@@ -103,10 +93,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${cinzel.variable} ${libreBaskerville.variable} antialiased`}>
-        <Providers>
-          <ToastProvider>{children}</ToastProvider>
-        </Providers>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="antialiased">
+        <ServiceWorkerRegister />
+        <TurnstileWidget />
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

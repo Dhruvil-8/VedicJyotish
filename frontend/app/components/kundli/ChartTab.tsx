@@ -1,30 +1,17 @@
-import {
-  AlertTriangle,
-  Calendar,
-  Clock,
-  Compass,
-  Layers,
-  Moon,
-  Radio,
-  RefreshCw,
-  Sparkles,
-  Star,
-  Sun,
-  User,
-} from "lucide-react";
-import React, { useMemo, useState } from "react";
+import React, { useState, useMemo } from "react";
+import { Star, Moon, Sun, Sparkles, Compass, Clock, Calendar, AlertTriangle, User, Radio, RefreshCw, Layers } from "lucide-react";
+import NorthIndianChart from "../NorthIndianChart";
+import SouthIndianChart from "../SouthIndianChart";
+import EastIndianChart from "../EastIndianChart";
+import PlanetaryTable from "../PlanetaryTable";
+import DashaTimeline from "../DashaTimeline";
+import YogaCards from "../YogaCards";
+import Accordion from "../shared/Accordion";
+import ChartInspectorModal, { InspectedItem } from "./ChartInspectorModal";
+import { calculateTransits } from "../ui/api";
 import { useToast } from "../../hooks/useToast";
 import { VARGA_INFO } from "../../lib/constants";
 import { formatDate, isCurrent } from "../../lib/helpers";
-import DashaTimeline from "../DashaTimeline";
-import EastIndianChart from "../EastIndianChart";
-import NorthIndianChart from "../NorthIndianChart";
-import PlanetaryTable from "../PlanetaryTable";
-import SouthIndianChart from "../SouthIndianChart";
-import Accordion from "../shared/Accordion";
-import { calculateTransits } from "../ui/api";
-import YogaCards from "../YogaCards";
-import ChartInspectorModal, { type InspectedItem } from "./ChartInspectorModal";
 
 interface ChartTabProps {
   chartData: any;
@@ -68,44 +55,21 @@ export default function ChartTab({ chartData }: ChartTabProps) {
 
   const signsList = useMemo(() => {
     return [
-      "Aries",
-      "Taurus",
-      "Gemini",
-      "Cancer",
-      "Leo",
-      "Virgo",
-      "Libra",
-      "Scorpio",
-      "Sagittarius",
-      "Capricorn",
-      "Aquarius",
-      "Pisces",
+      "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+      "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
     ];
   }, []);
 
   const getSignLord = (signIdx: number) => {
     switch (signIdx) {
-      case 0:
-      case 7:
-        return "Mars"; // Aries, Scorpio
-      case 1:
-      case 6:
-        return "Venus"; // Taurus, Libra
-      case 2:
-      case 5:
-        return "Mercury"; // Gemini, Virgo
-      case 3:
-        return "Moon"; // Cancer
-      case 4:
-        return "Sun"; // Leo
-      case 8:
-      case 11:
-        return "Jupiter"; // Sagittarius, Pisces
-      case 9:
-      case 10:
-        return "Saturn"; // Capricorn, Aquarius
-      default:
-        return "Unknown";
+      case 0: case 7: return "Mars"; // Aries, Scorpio
+      case 1: case 6: return "Venus"; // Taurus, Libra
+      case 2: case 5: return "Mercury"; // Gemini, Virgo
+      case 3: return "Moon"; // Cancer
+      case 4: return "Sun"; // Leo
+      case 8: case 11: return "Jupiter"; // Sagittarius, Pisces
+      case 9: case 10: return "Saturn"; // Capricorn, Aquarius
+      default: return "Unknown";
     }
   };
 
@@ -125,11 +89,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
       type: "planet",
       houseNumber,
       houseSign: signName,
-      planet:
-        matched ||
-        (typeof planet === "object"
-          ? planet
-          : { name: planet, sign: signName, house: houseNumber }),
+      planet: matched || (typeof planet === "object" ? planet : { name: planet, sign: signName, house: houseNumber }),
     });
   };
 
@@ -157,7 +117,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
           time: chartData.birth_time || "12:00",
           city: chartData.city || "New Delhi",
           lat: chartData.latitude || 28.61,
-          lon: chartData.longitude || 77.2,
+          lon: chartData.longitude || 77.20,
         },
         transit_date: transitDate,
         transit_time: transitTime,
@@ -189,33 +149,16 @@ export default function ChartTab({ chartData }: ChartTabProps) {
       return { category: "Nanda (नन्दा)", nature: "Joy & Prosperity", deity: "Agni / Fire" };
     }
     if (lower.includes("dwitiya") || lower.includes("saptami") || lower.includes("dwadashi")) {
-      return {
-        category: "Bhadra (भद्रा)",
-        nature: "Auspicious & Fortunate",
-        deity: "Brahma / Creation",
-      };
+      return { category: "Bhadra (भद्रा)", nature: "Auspicious & Fortunate", deity: "Brahma / Creation" };
     }
     if (lower.includes("tritiya") || lower.includes("ashtami") || lower.includes("trayodashi")) {
       return { category: "Jaya (जया)", nature: "Victory & Success", deity: "Ganesha / Shiva" };
     }
     if (lower.includes("chaturthi") || lower.includes("navami") || lower.includes("chaturdashi")) {
-      return {
-        category: "Rikta (रिक्ता)",
-        nature: "Power & Elimination",
-        deity: "Kali / Transformation",
-      };
+      return { category: "Rikta (रिक्ता)", nature: "Power & Elimination", deity: "Kali / Transformation" };
     }
-    if (
-      lower.includes("panchami") ||
-      lower.includes("dashami") ||
-      lower.includes("purnima") ||
-      lower.includes("amavasya")
-    ) {
-      return {
-        category: "Poorna (पूर्णा)",
-        nature: "Abundance & Fullness",
-        deity: "Moon / Sun / Lakshmi",
-      };
+    if (lower.includes("panchami") || lower.includes("dashami") || lower.includes("purnima") || lower.includes("amavasya")) {
+      return { category: "Poorna (पूर्णा)", nature: "Abundance & Fullness", deity: "Moon / Sun / Lakshmi" };
     }
     return { category: "Vedic Tithi", nature: "Lunisolar Vibration", deity: "Graha Lord" };
   }, [chartData]);
@@ -278,8 +221,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
               {chartData.panchanga?.tithi?.name || "Tithi"}
             </div>
             <div className="text-[10px] text-muted-foreground font-serif truncate">
-              {chartData.panchanga?.paksha || ""} Paksha{" "}
-              {chartData.panchanga?.masa ? `| ${chartData.panchanga.masa}` : ""}
+              {chartData.panchanga?.paksha || ""} Paksha {chartData.panchanga?.masa ? `| ${chartData.panchanga.masa}` : ""}
             </div>
           </div>
         </div>
@@ -293,8 +235,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
             <div>
               <h3 className="text-secondary font-heading mb-0.5 gold-glow">Divisional Kundli</h3>
               <p className="text-xs text-muted-foreground font-serif">
-                Explore 16 divisional charts mapping distinct life aspects. Click houses or planets
-                to inspect.
+                Explore 16 divisional charts mapping distinct life aspects. Click houses or planets to inspect.
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -489,9 +430,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                     <div className="text-[9px] text-muted-foreground font-heading uppercase tracking-widest">
                       {item.label}
                     </div>
-                    <div className="font-heading text-sm text-primary mt-1 font-bold">
-                      {item.val}
-                    </div>
+                    <div className="font-heading text-sm text-primary mt-1 font-bold">{item.val}</div>
                     {item.sub && (
                       <div className="text-[9px] text-muted-foreground font-serif mt-0.5 truncate">
                         {item.sub}
@@ -501,10 +440,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                   {item.pct !== undefined ? (
                     <div className="mt-3">
                       <div className="w-full h-1 bg-border/40 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary"
-                          style={{ width: `${item.pct * 100}%` }}
-                        />
+                        <div className="h-full bg-primary" style={{ width: `${item.pct * 100}%` }} />
                       </div>
                       <div className="text-[8px] text-muted-foreground mt-1 text-right">
                         {Math.round(item.pct * 100)}% elapsed at birth
@@ -534,8 +470,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                   Vikram / Shaka Samvat
                 </span>
                 <span className="font-heading font-bold text-foreground">
-                  VS {chartData.panchanga.vikram_samvat || "--"} | SS{" "}
-                  {chartData.panchanga.shaka_samvat || "--"}
+                  VS {chartData.panchanga.vikram_samvat || "--"} | SS {chartData.panchanga.shaka_samvat || "--"}
                 </span>
               </div>
               <div>
@@ -580,9 +515,9 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                       A celestial battle is active between{" "}
                       <span className="font-bold text-foreground">{war.planet_1}</span> and{" "}
                       <span className="font-bold text-foreground">{war.planet_2}</span> (Distance:{" "}
-                      <span className="text-primary font-bold">{war.degree_diff}°</span>). The
-                      victor is declared as{" "}
-                      <span className="font-bold text-yellow-400">{war.winner}</span>.
+                      <span className="text-primary font-bold">{war.degree_diff}°</span>). The victor
+                      is declared as <span className="font-bold text-yellow-400">{war.winner}</span>
+                      .
                     </div>
                   ))}
                 </div>
@@ -593,8 +528,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
               {Object.entries(chartData.shadbala.planet_balas || {}).map(
                 ([name, bala]: [string, any], i: number) => {
                   const pct = Math.min(100, Math.round(bala.strength_ratio * 100));
-                  const statusColor =
-                    bala.strength_ratio >= 1.0 ? "text-emerald-500" : "text-amber-500";
+                  const statusColor = bala.strength_ratio >= 1.0 ? "text-emerald-500" : "text-amber-500";
                   return (
                     <div
                       key={i}
@@ -612,9 +546,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                         <div className="text-xs space-y-1.5 font-serif text-muted-foreground">
                           <div className="flex justify-between">
                             <span>Total Rupas:</span>{" "}
-                            <span className="text-foreground font-semibold">
-                              {bala.total_rupas}
-                            </span>
+                            <span className="text-foreground font-semibold">{bala.total_rupas}</span>
                           </div>
                           <div className="flex justify-between">
                             <span>Shashtiamsa:</span>{" "}
@@ -679,7 +611,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                       </div>
                     </div>
                   );
-                },
+                }
               )}
             </div>
           </Accordion>
@@ -700,9 +632,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                     className="bg-card/40 p-4 rounded-xl border border-border/20 flex flex-col justify-between"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-heading text-xs font-bold text-foreground">
-                        {p.name}
-                      </span>
+                      <span className="font-heading text-xs font-bold text-foreground">{p.name}</span>
                       <span className="text-xs font-heading text-primary font-bold">
                         {p.dig_bala_points} Pts
                       </span>
@@ -747,7 +677,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                 const maxBala = 550;
                 const displayPct = Math.min(
                   100,
-                  Math.max(10, Math.round(((score - minBala) / (maxBala - minBala)) * 100)),
+                  Math.max(10, Math.round(((score - minBala) / (maxBala - minBala)) * 100))
                 );
 
                 return (
@@ -936,13 +866,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                 <div
                   key={i}
                   className={`p-4 rounded-xl border flex flex-col justify-between transition-all ${
-                    d.val
-                      ? d.mitigated
-                        ? "bg-amber-950/20 border-amber-500/30 text-amber-100"
-                        : "bg-red-950/20 border-red-500/30 text-red-100"
-                      : d.exceptions
-                        ? "bg-amber-950/20 border-amber-500/30 text-amber-100"
-                        : "bg-card/40 border-border/20 text-foreground"
+                    d.val ? (d.mitigated ? "bg-amber-950/20 border-amber-500/30 text-amber-100" : "bg-red-950/20 border-red-500/30 text-red-100") : (d.exceptions ? "bg-amber-950/20 border-amber-500/30 text-amber-100" : "bg-card/40 border-border/20 text-foreground")
                   }`}
                 >
                   <div>
@@ -951,21 +875,11 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                       <span
                         className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${
                           d.val
-                            ? d.mitigated
-                              ? "bg-amber-900/60 border-amber-500/80 text-amber-300"
-                              : "bg-red-900/60 border-red-500/80 text-red-300"
-                            : d.exceptions
-                              ? "bg-amber-900/60 border-amber-500/80 text-amber-300"
-                              : "bg-emerald-950/40 border-emerald-500/40 text-emerald-400"
+                            ? (d.mitigated ? "bg-amber-900/60 border-amber-500/80 text-amber-300" : "bg-red-900/60 border-red-500/80 text-red-300")
+                            : (d.exceptions ? "bg-amber-900/60 border-amber-500/80 text-amber-300" : "bg-emerald-950/40 border-emerald-500/40 text-emerald-400")
                         }`}
                       >
-                        {d.val
-                          ? d.mitigated
-                            ? "MITIGATED"
-                            : "ACTIVE"
-                          : d.exceptions
-                            ? "CANCELLED"
-                            : "NO DOSHA"}
+                        {d.val ? (d.mitigated ? "MITIGATED" : "ACTIVE") : (d.exceptions ? "CANCELLED" : "NO DOSHA")}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground font-serif leading-relaxed mt-2">
@@ -1091,7 +1005,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                   ].map((k, i) => {
                     const planetName =
                       Object.entries(chartData.jaimini.chara_karakas || {}).find(
-                        ([_, code]) => code === k.code,
+                        ([_, code]) => code === k.code
                       )?.[0] || "None";
                     return (
                       <tr key={i} className="hover:bg-primary/5 transition-colors">
@@ -1152,7 +1066,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                               {details.aspected_planets?.join(", ") || "None"}
                             </td>
                           </tr>
-                        ),
+                        )
                       )}
                     </tbody>
                   </table>
@@ -1187,7 +1101,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                               {details.aspected_planets?.join(", ") || "None"}
                             </td>
                           </tr>
-                        ),
+                        )
                       )}
                     </tbody>
                   </table>
@@ -1256,7 +1170,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                           </span>
                         </td>
                       </tr>
-                    ),
+                    )
                   )}
                 </tbody>
               </table>
@@ -1343,7 +1257,10 @@ export default function ChartTab({ chartData }: ChartTabProps) {
       </div>
 
       {/* Chart Inspector Modal */}
-      <ChartInspectorModal item={inspectedItem} onClose={() => setInspectedItem(null)} />
+      <ChartInspectorModal
+        item={inspectedItem}
+        onClose={() => setInspectedItem(null)}
+      />
     </div>
   );
 }

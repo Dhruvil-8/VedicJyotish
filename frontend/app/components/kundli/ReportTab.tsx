@@ -1,17 +1,20 @@
 "use client";
 
-import { Sparkles, Wand2 } from "lucide-react";
 import React, { useState } from "react";
-import { useToast } from "../../hooks/useToast";
+import { Wand2, Sparkles } from "lucide-react";
 import ReportSection from "../ReportSection";
 import { generateReportStream } from "../ui/api";
+import { useToast } from "../../hooks/useToast";
 
 interface ReportTabProps {
   chartData: any;
   selectedLanguage: string;
 }
 
-export default function ReportTab({ chartData, selectedLanguage }: ReportTabProps) {
+export default function ReportTab({
+  chartData,
+  selectedLanguage,
+}: ReportTabProps) {
   const [aiReport, setAiReport] = useState<string>("");
   const [reportLoading, setReportLoading] = useState(false);
   const { showToast } = useToast();
@@ -28,7 +31,7 @@ export default function ReportTab({ chartData, selectedLanguage }: ReportTabProp
         (err) => {
           showToast(err || "Celestial alignment failed. Please try again.", "error");
           setReportLoading(false);
-        },
+        }
       );
     } catch (e: any) {
       showToast(e?.message || "Celestial alignment failed. Please try again.", "error");
@@ -41,13 +44,10 @@ export default function ReportTab({ chartData, selectedLanguage }: ReportTabProp
       {!aiReport && !reportLoading ? (
         <div className="text-center py-12 glass-parchment rounded-3xl border-dashed border-2 border-primary/30 max-w-4xl mx-auto">
           <Wand2 className="w-12 h-12 text-primary/40 mx-auto mb-4 animate-pulse" />
-          <h3 className="text-2xl font-heading text-primary gold-glow mb-4">
-            Deep Cosmic Analysis
-          </h3>
+          <h3 className="text-2xl font-heading text-primary gold-glow mb-4">Deep Cosmic Analysis</h3>
           <p className="max-w-md mx-auto text-muted-foreground font-serif italic mb-8 px-4 leading-relaxed text-sm">
-            Generate a comprehensive AI-powered report based on Sanatan Jyotish guidelines,
-            outlining past life karma, health indications, dasha timings, and deep psychological
-            self-awareness.
+            Generate a comprehensive AI-powered report based on Sanatan Jyotish guidelines, outlining
+            past life karma, health indications, dasha timings, and deep psychological self-awareness.
           </p>
           <button
             type="button"

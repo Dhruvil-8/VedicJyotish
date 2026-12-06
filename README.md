@@ -1,14 +1,15 @@
 # Vedic Jyotish AI
 
-> **Ancient Calculations. AI‑Assisted Interpretation.**
-> A full‑stack Vedic Astrology application that focuses on **chart calculation** and **AI‑generated explanations**.
+> **Ancient Calculations. AI-Assisted Interpretation.**
+> A Vedic Astrology PWA and Android application powered by **Swiss Ephemeris + Rust (WebAssembly & Native)** and **AI-assisted synthesis**.
 
 ---
 
-🚀 **Live Project Links**
-* 🌐 **Web Application**: [vedic-jyotish.vercel.app](https://vedic-jyotish.vercel.app/)
-* 🤖 **Telegram Chatbot**: [t.me/VedicJyotish_bot](https://t.me/VedicJyotish_bot)
-* 📱 **Android Application**: [Download APK / Releases](https://github.com/Dhruvil-8/VedicJyotish/releases)
+**Live Project Links**
+* **Web Application (Cloudflare Pages / WASM)**: [vedicjyotish.pages.dev](https://vedicjyotish.pages.dev/)
+* **Web Application (Legacy Vercel Mirror)**: [vedic-jyotish.vercel.app](https://vedic-jyotish.vercel.app/)
+* **Telegram Chatbot**: [t.me/VedicJyotish_bot](https://t.me/VedicJyotish_bot)
+* **Android Application**: [Download APK / Releases](https://github.com/Dhruvil-8/VedicJyotish/releases)
 
 ---
 
@@ -16,156 +17,57 @@
 
 This project is **not built by an astrologer**.
 
-* All astrological logic, calculations, and code structure are **fully written using Large Language Models (LLMs)**.
-* My role is **integration, and validation**, not astrological authorship.
-* The AI **does not calculate astrology** — it only **interprets already‑calculated results**.
+* All astrological logic, calculations, and code structure are **written using Large Language Models (LLMs)** and validated against classical Parashari references and Swiss Ephemeris golden snapshots.
+* My role is **integration and validation**, not astrological authorship.
+* The AI **does not calculate astrology** — it only **interprets already-calculated results**.
 
-This project should be viewed as:
-
-> **An AI‑assisted Vedic astrology software experiment**
-
-> 💡 **Deep-Analysis Note**: Current live mode uses Gemini Flash Lite. You can use [Detailed-Analysis method](https://github.com/Dhruvil-8/VedicJyotish/blob/main/ADDITIONAL_ASTROLOGY_RESOURCES.md.md) with a Pro-tier Gemini model to get significantly more detailed and comprehensive insights.
+> **Deep-Analysis Note**: Current live mode uses Gemini Flash / Flash Lite. You can use the [Detailed-Analysis method](https://github.com/Dhruvil-8/VedicJyotish/blob/main/ADDITIONAL_ASTROLOGY_RESOURCES.md.md) or the built-in **Copy for AI** / **MCP (`/api/mcp`)** bridge with your own Pro-tier LLM (ChatGPT, Claude, Gemini) for deeper insights.
 
 ---
 
-## Features
+## Key Features
 
-* **Chart Calculation**
-  Uses **Swiss Ephemeris** with **Lahiri Ayanamsa**, 
-
-* **North Indian Chart Rendering**
-  Custom React‑based SVG logic to display a **North Indian (Diamond‑style) Kundli**.
-
-* **AI‑Generated Explanations**
-  Google Gemini analyzes:
-
-  * Planetary placements
-  * Houses and signs
-  * Vimshottari Dasha timeline and converts them into **readable natural‑language insights**.
-
-* **Vimshottari Dasha**
-  Programmatic calculation of the dasha cycle down to **Antardasha** level.
-
-* **Geo‑Location Handling**
-  City‑based location lookup with automatic latitude, longitude, and timezone resolution.
+* **100% Client-Side WASM + Offline PWA**: Kundli charts (D1–D60 Vargas), Shadbala, Ashtakavarga, Vimshottari & Chara Dasha, Yogas, Doshas, Guna Milan Compatibility, Gochara Transits, Muhurtha, and Panchanga run directly in the browser via `swisseph.wasm` + `vedic_wasm` with Service Worker offline caching.
+* **Drik-Style 24-Hour Live Panchanga Timeline**: Sunrise-to-sunrise Tithi, Nakshatra, Yoga, Karana, Choghadiya, Rahu Kaal, and Abhijit Muhurat transitions with a live solar clock and Gujarat (Kartikadi), North India (Purnimanta), South India (Shalivahana), and Gregorian calendars.
+* **Native Android Offline App**: Shares the same Rust Parashari + C Swiss Ephemeris engine (`libvedic_engine.so` via JNI).
+* **Use Your Own AI & MCP Bridge**: Copy sanitized chart prompts directly to ChatGPT/Claude/Gemini or connect external AI clients via the `/api/mcp` Model Context Protocol endpoint.
 
 ---
 
 ## Tech Stack
 
-### Backend (Production)
+### Shared Core & Backend (`backend_rust/`)
+* **Rust** (`vedic_core`, `vedic_wasm`, Axum + Tokio server, JNI Android bridge)
+* **Swiss Ephemeris** (`swiss-eph` C library + `swisseph.wasm`)
+* **SQLite with FTS5** (GeoNames offline city database for backend)
 
-* **Rust** (Axum + Tokio) — high-performance production engine
-* **Swiss Ephemeris** (`sweph` crate native bindings)
-* **SQLite with FTS5 search** (offline city search for 3M+ locations)
-* **SlowAPI** (reverse-proxy IP rate limiting compatibility)
-
-### Backend (Legacy/Fallback)
-
-* **Python** (FastAPI)
-* **Swiss Ephemeris** (PySwissEph)
-
-### Frontend
-
-* **Next.js 14** (App Router)
-* **TypeScript**
-* **Tailwind CSS**
-
-### AI
-
-* **Google Gemini** (via AI Studio)
+### Frontend (`frontend/`)
+* **Next.js 15** (App Router, Edge Runtime) + **Bun** + **Biome**
+* **TypeScript** & **Tailwind CSS**
+* **Photon Geocoding API** (`photon.komoot.io`) + offline city fallback
 
 ---
 
-## Installation Guide
+## Local Development
 
-### 1. Clone the Repository
-
+### Frontend (Next.js + WASM via Bun)
 ```bash
-git clone https://github.com/Dhruvil-8/VedicJyotish.git
-cd VedicJyotish
+cd frontend
+bun install
+bun run dev
+# App runs at http://localhost:3000
 ```
 
----
-
-## Backend Setup (Rust — Production Engine)
-
+### Rust Backend (Optional — for API Server / Telegram Bot / Tests)
 ```bash
 cd backend_rust
-```
-
-### Prerequisites
-* Rust toolchain (Rust 1.86+)
-* C compiler (`gcc` / `clang`) for compiling Swiss Ephemeris bindings
-
-### Environment Variables
-Create a `.env` file inside `/backend_rust`:
-
-```env
-PORT=7860
-ENVIRONMENT=development
-GEMINI_API_KEY=your_google_ai_studio_key
-GEMINI_MODEL=gemini-2.5-flash
-FRONTEND_URL=http://localhost:3000
-MAX_QUESTIONS=3
-```
-
-### Run Backend
-```bash
-cargo build --release
+cargo test --offline --lib
 cargo run --release
 # Server runs at http://127.0.0.1:7860
 ```
 
 ---
 
-## Backend Setup (Legacy Python)
-
-```bash
-cd backend
-py -3.11 -m venv venv
-
-# Windows
-.\venv\Scripts\activate
-
-# macOS / Linux
-source venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-### Environment Variables
-
-Create a `.env` file inside `/backend`:
-
-```ini
-GEMINI_API_KEY=your_google_ai_studio_key
-GEMINI_MODEL=gemini-3-pro-preview
-FRONTEND_URL=http://localhost:3000
-MAX_QUESTIONS=3
-```
-
-### Run Backend
-
-```bash
-python main.py
-# Server runs at http://127.0.0.1:8000
-```
-
----
-
-## Frontend Setup (Next.js)
-
-```bash
-cd frontend
-npm install
-npm run dev
-# App runs at http://localhost:3000
-```
----
-
 ## Disclaimer
 
-This software is for **educational and experimental purposes**. The project is currently in the **development and testing phase**.
-
-Astrological interpretations are generated by AI and should **not** be treated as professional, medical, financial, or life advice.
+This software is for **educational and experimental purposes**. Astrological interpretations are generated by AI and should **not** be treated as professional, medical, financial, or legal advice.

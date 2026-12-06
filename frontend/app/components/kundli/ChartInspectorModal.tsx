@@ -1,8 +1,8 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Compass, Eye, Flame, Star, X } from "lucide-react";
 import React from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { X, Star, Eye, Compass, Flame, ArrowRight } from "lucide-react";
 
 export interface InspectedItem {
   type: "planet" | "house";
@@ -34,66 +34,18 @@ interface ChartInspectorModalProps {
 }
 
 const HOUSE_NAMES: Record<number, { sanskrit: string; meaning: string; category: string }> = {
-  1: {
-    sanskrit: "Lagna / Tanu Bhava",
-    meaning: "Self, Physical Body, Vitality, Identity",
-    category: "Kendra / Trikona",
-  },
-  2: {
-    sanskrit: "Dhana Bhava",
-    meaning: "Wealth, Family, Speech, Assets, Food",
-    category: "Panaphara / Maraka",
-  },
-  3: {
-    sanskrit: "Sahaja / Bhratru Bhava",
-    meaning: "Courage, Siblings, Communication, Short Travel",
-    category: "Apoklima / Upachaya",
-  },
-  4: {
-    sanskrit: "Sukha / Matru Bhava",
-    meaning: "Mother, Mind, Comforts, Vehicles, Home",
-    category: "Kendra / Moksha",
-  },
-  5: {
-    sanskrit: "Putra / Purvapunya Bhava",
-    meaning: "Children, Intellect, Past Life Merits, Romance",
-    category: "Trikona / Dharma",
-  },
-  6: {
-    sanskrit: "Ari / Shatru Bhava",
-    meaning: "Enemies, Health Obstacles, Daily Work, Debts",
-    category: "Apoklima / Dusthana / Upachaya",
-  },
-  7: {
-    sanskrit: "Yuvati / Kalatra Bhava",
-    meaning: "Spouse, Marriage, Business Partnerships, Public",
-    category: "Kendra / Maraka",
-  },
-  8: {
-    sanskrit: "Randhra / Ayur Bhava",
-    meaning: "Longevity, Transformation, Hidden Knowledge, Crisis",
-    category: "Panaphara / Dusthana",
-  },
-  9: {
-    sanskrit: "Dharma / Bhagya Bhava",
-    meaning: "Fortune, Higher Wisdom, Guru, Father, Righteousness",
-    category: "Trikona / Dharma",
-  },
-  10: {
-    sanskrit: "Karma Bhava",
-    meaning: "Career, Status, Authority, Social Duty, Fame",
-    category: "Kendra / Upachaya",
-  },
-  11: {
-    sanskrit: "Labha / Aya Bhava",
-    meaning: "Gains, Aspirations, Income, Social Network",
-    category: "Panaphara / Upachaya",
-  },
-  12: {
-    sanskrit: "Vyaya / Moksha Bhava",
-    meaning: "Expenses, Foreign Lands, Subconscious, Liberation",
-    category: "Apoklima / Dusthana / Moksha",
-  },
+  1: { sanskrit: "Lagna / Tanu Bhava", meaning: "Self, Physical Body, Vitality, Identity", category: "Kendra / Trikona" },
+  2: { sanskrit: "Dhana Bhava", meaning: "Wealth, Family, Speech, Assets, Food", category: "Panaphara / Maraka" },
+  3: { sanskrit: "Sahaja / Bhratru Bhava", meaning: "Courage, Siblings, Communication, Short Travel", category: "Apoklima / Upachaya" },
+  4: { sanskrit: "Sukha / Matru Bhava", meaning: "Mother, Mind, Comforts, Vehicles, Home", category: "Kendra / Moksha" },
+  5: { sanskrit: "Putra / Purvapunya Bhava", meaning: "Children, Intellect, Past Life Merits, Romance", category: "Trikona / Dharma" },
+  6: { sanskrit: "Ari / Shatru Bhava", meaning: "Enemies, Health Obstacles, Daily Work, Debts", category: "Apoklima / Dusthana / Upachaya" },
+  7: { sanskrit: "Yuvati / Kalatra Bhava", meaning: "Spouse, Marriage, Business Partnerships, Public", category: "Kendra / Maraka" },
+  8: { sanskrit: "Randhra / Ayur Bhava", meaning: "Longevity, Transformation, Hidden Knowledge, Crisis", category: "Panaphara / Dusthana" },
+  9: { sanskrit: "Dharma / Bhagya Bhava", meaning: "Fortune, Higher Wisdom, Guru, Father, Righteousness", category: "Trikona / Dharma" },
+  10: { sanskrit: "Karma Bhava", meaning: "Career, Status, Authority, Social Duty, Fame", category: "Kendra / Upachaya" },
+  11: { sanskrit: "Labha / Aya Bhava", meaning: "Gains, Aspirations, Income, Social Network", category: "Panaphara / Upachaya" },
+  12: { sanskrit: "Vyaya / Moksha Bhava", meaning: "Expenses, Foreign Lands, Subconscious, Liberation", category: "Apoklima / Dusthana / Moksha" },
 };
 
 const PLANET_DRISHTI: Record<string, number[]> = {
@@ -129,13 +81,12 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
   const p = item.planet;
 
   // Calculate aspects cast by this planet if viewing a planet
-  const aspectsCast =
-    isPlanet && p?.name && p.house
-      ? (PLANET_DRISHTI[p.name] || [7]).map((offset) => {
-          const targetHouse = ((p.house - 1 + offset) % 12) + 1;
-          return { offset, targetHouse };
-        })
-      : [];
+  const aspectsCast = isPlanet && p?.name && p.house
+    ? (PLANET_DRISHTI[p.name] || [7]).map((offset) => {
+        const targetHouse = ((p.house - 1 + offset) % 12) + 1;
+        return { offset, targetHouse };
+      })
+    : [];
 
   return (
     <AnimatePresence>
@@ -194,20 +145,14 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
               <div className="grid grid-cols-2 gap-3 text-xs">
                 {/* Sign & House */}
                 <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">
-                    Sign & House
-                  </div>
+                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Sign & House</div>
                   <div className="font-heading font-bold text-foreground mt-0.5">{p.sign}</div>
-                  <div className="text-[11px] text-muted-foreground font-serif">
-                    House {p.house}
-                  </div>
+                  <div className="text-[11px] text-muted-foreground font-serif">House {p.house}</div>
                 </div>
 
                 {/* Degrees */}
                 <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">
-                    Exact Position
-                  </div>
+                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Exact Position</div>
                   <div className="font-heading font-bold text-primary mt-0.5">
                     {formatDegree(p.deg_in_sign ?? p.full_degree)}
                   </div>
@@ -218,9 +163,7 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
 
                 {/* Nakshatra & Pada */}
                 <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">
-                    Nakshatra & Pada
-                  </div>
+                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Nakshatra & Pada</div>
                   <div className="font-heading font-bold text-foreground mt-0.5">
                     {p.nakshatra || "N/A"}
                   </div>
@@ -231,9 +174,7 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
 
                 {/* Dignity & Navamsa */}
                 <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">
-                    Dignity & D9
-                  </div>
+                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Dignity & D9</div>
                   <div className="font-heading font-bold text-secondary mt-0.5">
                     {p.dignity || p.strength || "Neutral"}
                   </div>
@@ -273,9 +214,7 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
                       >
                         <span>{asp.offset}th Aspect</span>
                         <ArrowRight className="w-3 h-3 text-primary" />
-                        <span className="font-heading font-bold text-primary">
-                          House {asp.targetHouse}
-                        </span>
+                        <span className="font-heading font-bold text-primary">House {asp.targetHouse}</span>
                       </span>
                     ))}
                   </div>
@@ -294,7 +233,7 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {item.housePlanets.map((hp: any, idx: number) => {
                     const name = typeof hp === "string" ? hp : hp.name;
-                    const deg = typeof hp === "object" ? (hp.deg_in_sign ?? hp.full_degree) : null;
+                    const deg = typeof hp === "object" ? hp.deg_in_sign ?? hp.full_degree : null;
                     const dignity = typeof hp === "object" ? hp.dignity || hp.strength : null;
                     return (
                       <div
@@ -312,8 +251,7 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
                 </div>
               ) : (
                 <div className="p-4 bg-muted/20 rounded-xl text-center text-xs font-serif text-muted-foreground italic">
-                  No planets occupying this house (vacant house). The house is primarily governed by
-                  its sign lord.
+                  No planets occupying this house (vacant house). The house is primarily governed by its sign lord.
                 </div>
               )}
             </div>

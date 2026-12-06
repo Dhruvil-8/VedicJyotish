@@ -1,7 +1,7 @@
 "use client";
 
-import { type ClassValue, clsx } from "clsx";
 import React, { useState } from "react";
+import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 function cn(...inputs: ClassValue[]) {
@@ -41,45 +41,19 @@ interface EastIndianChartProps {
 }
 
 const SIGNS_LIST = [
-  "Aries",
-  "Taurus",
-  "Gemini",
-  "Cancer",
-  "Leo",
-  "Virgo",
-  "Libra",
-  "Scorpio",
-  "Sagittarius",
-  "Capricorn",
-  "Aquarius",
-  "Pisces",
+  "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+  "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
 ];
 
 const SIGN_SANSKRIT: Record<string, string> = {
-  Aries: "मेष",
-  Taurus: "वृषभ",
-  Gemini: "मिथुन",
-  Cancer: "कर्क",
-  Leo: "सिंह",
-  Virgo: "कन्या",
-  Libra: "तुला",
-  Scorpio: "वृश्चिक",
-  Sagittarius: "धनु",
-  Capricorn: "मकर",
-  Aquarius: "कुम्भ",
-  Pisces: "मीन",
+  Aries: "मेष", Taurus: "वृषभ", Gemini: "मिथुन", Cancer: "कर्क",
+  Leo: "सिंह", Virgo: "कन्या", Libra: "तुला", Scorpio: "वृश्चिक",
+  Sagittarius: "धनु", Capricorn: "मकर", Aquarius: "कुम्भ", Pisces: "मीन",
 };
 
 const PLANET_SYMBOLS: Record<string, string> = {
-  Sun: "Su",
-  Moon: "Mo",
-  Mars: "Ma",
-  Mercury: "Me",
-  Jupiter: "Ju",
-  Venus: "Ve",
-  Saturn: "Sa",
-  Rahu: "Ra",
-  Ketu: "Ke",
+  Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me",
+  Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke"
 };
 
 // East Indian (Bengali) fixed sign coordinates on SVG
@@ -142,9 +116,7 @@ export default function EastIndianChart({
   }, [chartData, ascIdx]);
 
   return (
-    <div
-      className={cn("w-full aspect-square max-w-[500px] mx-auto select-none relative", className)}
-    >
+    <div className={cn("w-full aspect-square max-w-[500px] mx-auto select-none relative", className)}>
       <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-md">
         {/* Outer Frame */}
         <rect
@@ -160,84 +132,18 @@ export default function EastIndianChart({
 
         {/* East Indian Traditional Cross & Diamond Lines */}
         {/* Main Diagonals */}
-        <line
-          x1="1"
-          y1="1"
-          x2="99"
-          y2="99"
-          stroke="currentColor"
-          strokeWidth="0.5"
-          className="text-primary/40"
-        />
-        <line
-          x1="99"
-          y1="1"
-          x2="1"
-          y2="99"
-          stroke="currentColor"
-          strokeWidth="0.5"
-          className="text-primary/40"
-        />
+        <line x1="1" y1="1" x2="99" y2="99" stroke="currentColor" strokeWidth="0.5" className="text-primary/40" />
+        <line x1="99" y1="1" x2="1" y2="99" stroke="currentColor" strokeWidth="0.5" className="text-primary/40" />
 
         {/* Inner Diamond */}
-        <line
-          x1="50"
-          y1="1"
-          x2="99"
-          y2="50"
-          stroke="currentColor"
-          strokeWidth="0.6"
-          className="text-primary/50"
-        />
-        <line
-          x1="99"
-          y1="50"
-          x2="50"
-          y2="99"
-          stroke="currentColor"
-          strokeWidth="0.6"
-          className="text-primary/50"
-        />
-        <line
-          x1="50"
-          y1="99"
-          x2="1"
-          y2="50"
-          stroke="currentColor"
-          strokeWidth="0.6"
-          className="text-primary/50"
-        />
-        <line
-          x1="1"
-          y1="50"
-          x2="50"
-          y2="1"
-          stroke="currentColor"
-          strokeWidth="0.6"
-          className="text-primary/50"
-        />
+        <line x1="50" y1="1" x2="99" y2="50" stroke="currentColor" strokeWidth="0.6" className="text-primary/50" />
+        <line x1="99" y1="50" x2="50" y2="99" stroke="currentColor" strokeWidth="0.6" className="text-primary/50" />
+        <line x1="50" y1="99" x2="1" y2="50" stroke="currentColor" strokeWidth="0.6" className="text-primary/50" />
+        <line x1="1" y1="50" x2="50" y2="1" stroke="currentColor" strokeWidth="0.6" className="text-primary/50" />
 
         {/* Secondary Dividing Lines for 12 segments */}
-        <line
-          x1="50"
-          y1="1"
-          x2="50"
-          y2="99"
-          stroke="currentColor"
-          strokeWidth="0.4"
-          strokeDasharray="1 1"
-          className="text-primary/30"
-        />
-        <line
-          x1="1"
-          y1="50"
-          x2="99"
-          y2="50"
-          stroke="currentColor"
-          strokeWidth="0.4"
-          strokeDasharray="1 1"
-          className="text-primary/30"
-        />
+        <line x1="50" y1="1" x2="50" y2="99" stroke="currentColor" strokeWidth="0.4" strokeDasharray="1 1" className="text-primary/30" />
+        <line x1="1" y1="50" x2="99" y2="50" stroke="currentColor" strokeWidth="0.4" strokeDasharray="1 1" className="text-primary/30" />
 
         {/* Center Title Badge */}
         <rect
@@ -267,10 +173,7 @@ export default function EastIndianChart({
       <div className="absolute inset-0 pointer-events-auto">
         {SIGNS_LIST.map((signName) => {
           const center = EAST_SIGN_CENTERS[signName];
-          const { houseNumber, planets } = signDetailsMap[signName] || {
-            houseNumber: 1,
-            planets: [],
-          };
+          const { houseNumber, planets } = signDetailsMap[signName] || { houseNumber: 1, planets: [] };
           const isAscendant = signName === ascendantSign;
           const isHovered = hoveredSign === signName;
 
@@ -288,10 +191,8 @@ export default function EastIndianChart({
               onClick={() => onSelectHouse?.(houseNumber, signName, planets)}
               className={cn(
                 "p-1 rounded-lg transition-all text-center cursor-pointer min-w-[55px] sm:min-w-[65px] flex flex-col items-center justify-center",
-                isAscendant
-                  ? "bg-primary/20 ring-1 ring-primary/80 shadow-sm"
-                  : "hover:bg-primary/10",
-                isHovered && "scale-105",
+                isAscendant ? "bg-primary/20 ring-1 ring-primary/80 shadow-sm" : "hover:bg-primary/10",
+                isHovered && "scale-105"
               )}
             >
               {/* Sign Header & House */}
@@ -322,15 +223,11 @@ export default function EastIndianChart({
                       }}
                       className={cn(
                         "inline-flex items-center gap-0.5 px-1 rounded text-[8px] sm:text-[9px] font-heading font-bold shadow-xs cursor-pointer",
-                        pName === "Jupiter"
-                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
-                          : pName === "Venus"
-                            ? "bg-pink-500/20 text-pink-700 dark:text-pink-300"
-                            : pName === "Mars"
-                              ? "bg-red-500/20 text-red-700 dark:text-red-300"
-                              : pName === "Saturn"
-                                ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
-                                : "bg-primary/20 text-primary",
+                        pName === "Jupiter" ? "bg-amber-500/20 text-amber-700 dark:text-amber-300" :
+                        pName === "Venus" ? "bg-pink-500/20 text-pink-700 dark:text-pink-300" :
+                        pName === "Mars" ? "bg-red-500/20 text-red-700 dark:text-red-300" :
+                        pName === "Saturn" ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300" :
+                        "bg-primary/20 text-primary"
                       )}
                     >
                       {sym}

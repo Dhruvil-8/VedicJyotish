@@ -1,21 +1,12 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  Calendar,
-  CheckCircle,
-  Clock,
-  Heart,
-  MapPin,
-  RefreshCw,
-  Search,
-  XCircle,
-} from "lucide-react";
 import React, { useState } from "react";
+import { Calendar, Clock, MapPin, Search, RefreshCw, Heart, CheckCircle, XCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { calculateCompatibility } from "../ui/api";
 import { useCitySearch } from "../../hooks/useCitySearch";
 import { useToast } from "../../hooks/useToast";
 import { convertTo24Hour, normalizeDateInput } from "../../lib/helpers";
-import { calculateCompatibility } from "../ui/api";
 
 interface MatchingTabProps {
   activeProfile?: {
@@ -48,17 +39,20 @@ export default function MatchingTab({ activeProfile = null }: MatchingTabProps) 
   const { results: matchingBoyCityResults, setResults: setMatchingBoyCityResults } = useCitySearch(
     matchingBoyCityInput,
     matchingBoySelectedCity,
-    500,
+    500
   );
 
-  const { results: matchingGirlCityResults, setResults: setMatchingGirlCityResults } =
-    useCitySearch(matchingGirlCityInput, matchingGirlSelectedCity, 500);
+  const { results: matchingGirlCityResults, setResults: setMatchingGirlCityResults } = useCitySearch(
+    matchingGirlCityInput,
+    matchingGirlSelectedCity,
+    500
+  );
 
   const loadActiveProfile = (type: "boy" | "girl") => {
     if (!activeProfile || !activeProfile.city) {
       showToast(
         "No active birth profile loaded. Please enter single horoscope details first.",
-        "info",
+        "info"
       );
       return;
     }
@@ -75,7 +69,7 @@ export default function MatchingTab({ activeProfile = null }: MatchingTabProps) 
     }
     showToast(
       `Loaded active profile into ${type === "boy" ? "Boy's" : "Girl's"} details.`,
-      "success",
+      "success"
     );
   };
 
@@ -252,9 +246,7 @@ export default function MatchingTab({ activeProfile = null }: MatchingTabProps) 
             {/* Column 2: Girl's Details */}
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b border-primary/20 pb-2">
-                <h4 className="font-heading text-sm text-primary font-bold">
-                  Girl's Birth Details
-                </h4>
+                <h4 className="font-heading text-sm text-primary font-bold">Girl's Birth Details</h4>
                 <button
                   type="button"
                   onClick={() => loadActiveProfile("girl")}
@@ -632,9 +624,7 @@ export default function MatchingTab({ activeProfile = null }: MatchingTabProps) 
                 <div
                   key={i}
                   className={`p-4 rounded-xl border flex flex-col justify-between ${
-                    test.val
-                      ? "bg-emerald-950/10 border-emerald-500/20"
-                      : "bg-red-950/10 border-red-500/20"
+                    test.val ? "bg-emerald-950/10 border-emerald-500/20" : "bg-red-950/10 border-red-500/20"
                   }`}
                 >
                   <div>
@@ -666,59 +656,27 @@ export default function MatchingTab({ activeProfile = null }: MatchingTabProps) 
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                <div
-                  className={`p-5 rounded-xl border flex flex-col justify-between ${
-                    matchingResult.manglik_compatibility.boy_has_dosha
-                      ? matchingResult.manglik_compatibility.boy_exceptions?.length > 0
-                        ? "bg-amber-950/20 border-amber-500/30"
-                        : "bg-red-950/20 border-red-500/30"
-                      : "bg-emerald-950/10 border-emerald-500/20"
-                  }`}
-                >
+                <div className={`p-5 rounded-xl border flex flex-col justify-between ${
+                  matchingResult.manglik_compatibility.boy_has_dosha ? (matchingResult.manglik_compatibility.boy_exceptions?.length > 0 ? "bg-amber-950/20 border-amber-500/30" : "bg-red-950/20 border-red-500/30") : "bg-emerald-950/10 border-emerald-500/20"
+                }`}>
                   <div className="flex items-center justify-between font-heading font-bold mb-2">
                     <span className="text-foreground">Boy's Manglik Status</span>
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${
-                        matchingResult.manglik_compatibility.boy_has_dosha
-                          ? matchingResult.manglik_compatibility.boy_exceptions?.length > 0
-                            ? "text-amber-300 border-amber-500/80 bg-amber-900/60"
-                            : "text-red-300 border-red-500/80 bg-red-900/60"
-                          : "text-emerald-400 border-emerald-500/40 bg-emerald-950/40"
-                      }`}
-                    >
-                      {matchingResult.manglik_compatibility.boy_has_dosha
-                        ? matchingResult.manglik_compatibility.boy_exceptions?.length > 0
-                          ? "CANCELLED"
-                          : "ACTIVE"
-                        : "NO DOSHA"}
+                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${
+                      matchingResult.manglik_compatibility.boy_has_dosha ? (matchingResult.manglik_compatibility.boy_exceptions?.length > 0 ? "text-amber-300 border-amber-500/80 bg-amber-900/60" : "text-red-300 border-red-500/80 bg-red-900/60") : "text-emerald-400 border-emerald-500/40 bg-emerald-950/40"
+                    }`}>
+                      {matchingResult.manglik_compatibility.boy_has_dosha ? (matchingResult.manglik_compatibility.boy_exceptions?.length > 0 ? "CANCELLED" : "ACTIVE") : "NO DOSHA"}
                     </span>
                   </div>
                 </div>
-                <div
-                  className={`p-5 rounded-xl border flex flex-col justify-between ${
-                    matchingResult.manglik_compatibility.girl_has_dosha
-                      ? matchingResult.manglik_compatibility.girl_exceptions?.length > 0
-                        ? "bg-amber-950/20 border-amber-500/30"
-                        : "bg-red-950/20 border-red-500/30"
-                      : "bg-emerald-950/10 border-emerald-500/20"
-                  }`}
-                >
+                <div className={`p-5 rounded-xl border flex flex-col justify-between ${
+                  matchingResult.manglik_compatibility.girl_has_dosha ? (matchingResult.manglik_compatibility.girl_exceptions?.length > 0 ? "bg-amber-950/20 border-amber-500/30" : "bg-red-950/20 border-red-500/30") : "bg-emerald-950/10 border-emerald-500/20"
+                }`}>
                   <div className="flex items-center justify-between font-heading font-bold mb-2">
                     <span className="text-foreground">Girl's Manglik Status</span>
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${
-                        matchingResult.manglik_compatibility.girl_has_dosha
-                          ? matchingResult.manglik_compatibility.girl_exceptions?.length > 0
-                            ? "text-amber-300 border-amber-500/80 bg-amber-900/60"
-                            : "text-red-300 border-red-500/80 bg-red-900/60"
-                          : "text-emerald-400 border-emerald-500/40 bg-emerald-950/40"
-                      }`}
-                    >
-                      {matchingResult.manglik_compatibility.girl_has_dosha
-                        ? matchingResult.manglik_compatibility.girl_exceptions?.length > 0
-                          ? "CANCELLED"
-                          : "ACTIVE"
-                        : "NO DOSHA"}
+                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${
+                      matchingResult.manglik_compatibility.girl_has_dosha ? (matchingResult.manglik_compatibility.girl_exceptions?.length > 0 ? "text-amber-300 border-amber-500/80 bg-amber-900/60" : "text-red-300 border-red-500/80 bg-red-900/60") : "text-emerald-400 border-emerald-500/40 bg-emerald-950/40"
+                    }`}>
+                      {matchingResult.manglik_compatibility.girl_has_dosha ? (matchingResult.manglik_compatibility.girl_exceptions?.length > 0 ? "CANCELLED" : "ACTIVE") : "NO DOSHA"}
                     </span>
                   </div>
                 </div>

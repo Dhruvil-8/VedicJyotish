@@ -64,7 +64,7 @@ const ThirdParty = ({
 };
 
 export default function PrivacyPolicyPage() {
-  const lastUpdated = "4 June 2026";
+  const lastUpdated = "6 December 2026";
 
   return (
     <main className="min-h-screen selection:bg-primary/30 selection:text-primary">
@@ -116,12 +116,13 @@ export default function PrivacyPolicyPage() {
                 <div>
                   <strong className="text-foreground">Birth Date &amp; Time</strong>
                   <p className="text-xs mt-0.5">
-                    The date and time of birth you enter into the form. This is used exclusively
-                    in-memory to calculate planetary positions and house cusps using the Swiss
-                    Ephemeris library running on our backend. We do <strong>not</strong> store this
-                    data in any database. Only the birth date is provided to the AI for age and
-                    chronological life-stage context; exact birth time is never transmitted to
-                    external AI.
+                    The date and time of birth you enter into the form. On the web app and Android
+                    app, planetary positions and house cusps are calculated{" "}
+                    <strong>locally on your device</strong> using WebAssembly (Swiss Ephemeris +
+                    Rust) or native Rust without sending your birth time to our servers. We do{" "}
+                    <strong>not</strong> store this data in any server database. Only the birth date
+                    is provided to the AI for age and chronological life-stage context; exact birth
+                    time is never transmitted to external AI.
                   </p>
                 </div>
               </div>
@@ -130,11 +131,12 @@ export default function PrivacyPolicyPage() {
                 <div>
                   <strong className="text-foreground">Birth City / Location</strong>
                   <p className="text-xs mt-0.5">
-                    The city name or geographic coordinates you enter. The city name text is
-                    resolved locally against our offline database to obtain coordinates. Coordinates
-                    are used strictly in-memory for timezone and planetary calculations and are{" "}
-                    <strong>never</strong> transmitted to AI services. We do not collect real names,
-                    emails, street addresses, or precise GPS locations.
+                    When you type a city name online, only the search query text is sent to the{" "}
+                    <strong>Photon Geocoding API</strong> (OpenStreetMap/Komoot) to resolve latitude
+                    and longitude (offline searches use our built-in local city list). Your
+                    coordinates are used strictly on your device for timezone and planetary
+                    calculations and are <strong>never</strong> transmitted to AI services. We do
+                    not collect real names, emails, street addresses, or precise GPS locations.
                   </p>
                 </div>
               </div>
@@ -202,17 +204,41 @@ export default function PrivacyPolicyPage() {
             </p>
             <div className="mt-4">
               <ThirdParty
+                name="Photon Geocoding API (Komoot / OpenStreetMap)"
+                role="Serverless city-name autocomplete and coordinate lookup in the web app."
+                data="Only the city search text you type (e.g. 'New Delhi'). No birth date, birth time, or astrological chart data is sent to Photon."
+                policy="https://www.openstreetmap.org/copyright"
+                risk="Low"
+              />
+
+              <ThirdParty
+                name="Cloudflare Pages &amp; Turnstile (Cloudflare Inc., USA)"
+                role="Frontend web hosting, Edge API runtime, and optional bot-protection verification (vj_human session cookie)."
+                data="Standard CDN telemetry (IP address, request headers) and optional Turnstile verification tokens on AI endpoints. Astrological calculations run in your browser via WebAssembly."
+                policy="https://www.cloudflare.com/privacypolicy/"
+                risk="Low"
+              />
+
+              <ThirdParty
                 name="Google Gemini API (Google LLC, USA)"
-                role="AI report generation and conversational astrology chat."
+                role="AI report generation and conversational astrology chat (when using built-in Rishi Jyotishi)."
                 data="Computed astrological chart data (planetary positions, houses, nakshatras, dashas) and birth date / age for chronological life stage accuracy. No real names, emails, exact birth times, or geographic coordinates are shared."
                 policy="https://ai.google.dev/gemini-api/terms"
                 risk="Medium"
               />
 
               <ThirdParty
+                name="External AI Apps &amp; MCP Bridge (Optional, User-Initiated)"
+                role="Optional 'Copy for AI' prompt export (ChatGPT, Claude, Gemini) and Model Context Protocol (/api/mcp) tool endpoint."
+                data="When you choose to copy/paste a chart prompt or connect your own AI assistant via /api/mcp, your chosen third-party AI provider processes the chart details under its own privacy policy."
+                policy="https://modelcontextprotocol.io/"
+                risk="Medium"
+              />
+
+              <ThirdParty
                 name="Hugging Face Spaces (Hugging Face Inc., USA)"
-                role="Primary backend API server (FastAPI) serving the web application, Android application, and Telegram chatbot."
-                data="Processes all API requests including chart calculations and AI report generation. Standard server logs may transiently include your IP address while the container is running. Hugging Face does not have access to your processed astrological data beyond transient request handling."
+                role="Hosted Rust backend API server serving the Telegram chatbot, Android app, and optional fallback endpoints."
+                data="Processes API requests in-memory only when called by the Telegram bot or fallback clients. Standard server logs may transiently include IP addresses while the container is running."
                 policy="https://huggingface.co/privacy"
                 risk="Low"
               />

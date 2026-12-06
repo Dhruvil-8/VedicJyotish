@@ -1,8 +1,8 @@
 "use client";
 
-import { BookOpen, ChevronDown, ChevronUp, Flame, Heart, Sparkles, Sun } from "lucide-react";
-import React, { useMemo, useState } from "react";
-import { getActiveVedicGreeting, type VedicVerseGreeting } from "../../lib/vedicVerses";
+import React, { useState, useMemo } from "react";
+import { Sparkles, Sun, ChevronDown, ChevronUp, BookOpen, Heart, Flame } from "lucide-react";
+import { getActiveVedicGreeting, VedicVerseGreeting } from "../../lib/vedicVerses";
 
 interface VedicGreetingBannerProps {
   festivalName?: string;
@@ -52,11 +52,7 @@ export function VedicGreetingBanner({ festivalName }: VedicGreetingBannerProps) 
           className="text-xs text-muted-foreground hover:text-foreground font-heading flex items-center gap-1 cursor-pointer self-start sm:self-auto px-2.5 py-1 rounded-lg bg-card/40 border border-border/30 transition-all"
         >
           <span>{isExpanded ? "Collapse Shloka" : "View Shloka"}</span>
-          {isExpanded ? (
-            <ChevronUp className="w-3.5 h-3.5" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5" />
-          )}
+          {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
       </div>
 

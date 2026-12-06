@@ -13,13 +13,9 @@ const getHeaders = (extraHeaders: Record<string, string> = {}) => {
 };
 
 const SENSITIVE_CHART_KEYS = new Set<string>([
-  "date",
   "time",
-  "birth_date",
   "birth_time",
-  "date_of_birth",
   "time_of_birth",
-  "dob",
   "location",
   "city",
   "lat",
@@ -46,16 +42,87 @@ export const sanitizeChartForAi = (value: any): any => {
   return value;
 };
 
+const OFFLINE_CITIES = [
+  { name: "New Delhi, Delhi, India", lat: 28.6139, lon: 77.209 },
+  { name: "Mumbai, Maharashtra, India", lat: 19.076, lon: 72.8777 },
+  { name: "Ahmedabad, Gujarat, India", lat: 23.0225, lon: 72.5714 },
+  { name: "Surat, Gujarat, India", lat: 21.1702, lon: 72.8311 },
+  { name: "Vadodara, Gujarat, India", lat: 22.3072, lon: 73.1812 },
+  { name: "Rajkot, Gujarat, India", lat: 22.3039, lon: 70.8022 },
+  { name: "Bengaluru, Karnataka, India", lat: 12.9716, lon: 77.5946 },
+  { name: "Chennai, Tamil Nadu, India", lat: 13.0827, lon: 80.2707 },
+  { name: "Kolkata, West Bengal, India", lat: 22.5726, lon: 88.3639 },
+  { name: "Hyderabad, Telangana, India", lat: 17.385, lon: 78.4867 },
+  { name: "Pune, Maharashtra, India", lat: 18.5204, lon: 73.8567 },
+  { name: "Jaipur, Rajasthan, India", lat: 26.9124, lon: 75.7873 },
+  { name: "Varanasi, Uttar Pradesh, India", lat: 25.3176, lon: 82.9739 },
+  { name: "Lucknow, Uttar Pradesh, India", lat: 26.8467, lon: 80.9462 },
+  { name: "Ujjain, Madhya Pradesh, India", lat: 23.1765, lon: 75.7885 },
+  { name: "London, United Kingdom", lat: 51.5074, lon: -0.1278 },
+  { name: "New York, United States", lat: 40.7128, lon: -74.006 },
+  { name: "Toronto, Canada", lat: 43.6532, lon: -79.3832 },
+  { name: "Sydney, Australia", lat: -33.8688, lon: 151.2093 },
+  { name: "Singapore, Singapore", lat: 1.3521, lon: 103.8198 },
+  { name: "Dubai, United Arab Emirates", lat: 25.2048, lon: 55.2708 },
+  { name: "Tokyo, Japan", lat: 35.6762, lon: 139.6503 },
+];
+
 export const searchCity = async (query: string) => {
-  if (query.length < 3) return [];
-  const res = await fetch(`${API_BASE}/search_city?query=${encodeURIComponent(query)}`, {
-    headers: getHeaders(),
-  });
-  if (!res.ok) return [];
-  return res.json();
+  if (!query || query.trim().length < 3) return [];
+  const q = query.trim().toLowerCase();
+
+  // 1. Direct client-side geocoding via Photon API (serverless, no DB or backend needed)
+  try {
+    const photonRes = await fetch(
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=8`,
+    );
+    if (photonRes.ok) {
+      const data = await photonRes.json();
+      if (Array.isArray(data?.features) && data.features.length > 0) {
+        return data.features.map((feature: any) => {
+          const props = feature.properties || {};
+          const coords = feature.geometry?.coordinates || [0, 0];
+          const parts = [props.name, props.state, props.country].filter(Boolean);
+          return {
+            name: parts.join(", "),
+            lat: Number(coords[1]),
+            lon: Number(coords[0]),
+          };
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("Direct Photon API search failed, attempting fallback:", err);
+  }
+
+  // 2. Seamless fallback to backend /search_city
+  try {
+    const res = await fetch(`${API_BASE}/search_city?query=${encodeURIComponent(query)}`, {
+      headers: getHeaders(),
+    });
+    if (res.ok) return res.json();
+  } catch {
+    // Offline fallback below
+  }
+
+  // 3. Built-in offline major cities fallback
+  return OFFLINE_CITIES.filter((c) => c.name.toLowerCase().includes(q));
 };
 
 export const calculateChart = async (data: any) => {
+  // If running in client browser, compute locally using WebAssembly!
+  if (isClient) {
+    try {
+      const { computeClientChart } = await import("../../lib/ephemeris/engine");
+      const localResult = await computeClientChart(data);
+      if (localResult && localResult.ascendant) {
+        return localResult;
+      }
+    } catch (clientErr) {
+      console.warn("Client-side WASM calculation failed, falling back to backend:", clientErr);
+    }
+  }
+
   const res = await fetch(`${API_BASE}/calculate_chart`, {
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }),
@@ -87,46 +154,47 @@ async function readSSEStream(
   const decoder = new TextDecoder();
   let buffer = "";
 
+  const processBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let dataPayload = "";
+    for (const line of lines) {
+      const trimmed = line.trimStart();
+      if (trimmed.startsWith("data:")) {
+        const val = trimmed.slice(5).trim();
+        dataPayload += (dataPayload ? "\n" : "") + val;
+      }
+    }
+    if (!dataPayload) return;
+    try {
+      const payload = JSON.parse(dataPayload);
+      if (payload.text) {
+        onChunk(payload.text);
+      } else if (payload.done) {
+        onDone?.();
+      } else if (payload.error) {
+        onError?.(payload.error);
+      }
+    } catch (err) {
+      console.error("Malformed SSE payload parsing failed:", dataPayload, err);
+    }
+  };
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
     buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() || "";
-
-    for (const line of lines) {
-      const cleanLine = line.trim();
-      if (!cleanLine.startsWith("data:")) continue;
-      const jsonStr = cleanLine.slice(5).trim();
-      if (!jsonStr || jsonStr === "[DONE]") continue;
-      try {
-        const payload = JSON.parse(jsonStr);
-        if (payload.text) {
-          onChunk(payload.text);
-        } else if (payload.done) {
-          onDone?.();
-        } else if (payload.error) {
-          onError?.(payload.error);
-        }
-      } catch (err) {
-        console.error("Malformed SSE line parsing failed:", cleanLine, err);
-      }
+    let pos: number;
+    while ((pos = buffer.indexOf("\n\n")) !== -1) {
+      const block = buffer.slice(0, pos);
+      buffer = buffer.slice(pos + 2);
+      processBlock(block);
     }
   }
 
   // Flush remaining buffer if present
-  const remaining = buffer.trim();
-  if (remaining.startsWith("data:")) {
-    const jsonStr = remaining.slice(5).trim();
-    if (jsonStr && jsonStr !== "[DONE]") {
-      try {
-        const payload = JSON.parse(jsonStr);
-        if (payload.text) onChunk(payload.text);
-        else if (payload.done) onDone?.();
-        else if (payload.error) onError?.(payload.error);
-      } catch {}
-    }
+  if (buffer.trim()) {
+    processBlock(buffer);
   }
 }
 
@@ -190,6 +258,27 @@ export const chatWithAstrologerStream = async (
 };
 
 export const calculateCompatibility = async (payload: any) => {
+  if (isClient && payload.boy_nakshatra != null && payload.girl_nakshatra != null) {
+    try {
+      const { computeClientGunaMilan } = await import("../../lib/ephemeris/engine");
+      const localResult = await computeClientGunaMilan(
+        Number(payload.boy_nakshatra),
+        Number(payload.boy_pada ?? 1),
+        Number(payload.girl_nakshatra),
+        Number(payload.girl_pada ?? 1),
+        payload.method || "ashtakoota",
+      );
+      if (localResult) {
+        return localResult;
+      }
+    } catch (clientErr) {
+      console.warn(
+        "Client-side Guna Milan calculation failed, falling back to backend:",
+        clientErr,
+      );
+    }
+  }
+
   const res = await fetch(`${API_BASE}/api/v1/match/compatibility`, {
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }),
@@ -204,10 +293,32 @@ export const calculateCompatibility = async (payload: any) => {
 };
 
 export const calculateTransits = async (payload: {
-  birth_data: { date: string; time: string; city: string; lat: number; lon: number };
+  birth_data: {
+    date: string;
+    time: string;
+    city: string;
+    lat: number;
+    lon: number;
+    timezone?: number;
+  };
   transit_date: string;
   transit_time: string;
 }) => {
+  if (isClient) {
+    try {
+      const { computeClientTransits } = await import("../../lib/ephemeris/engine");
+      const localResult = await computeClientTransits(payload);
+      if (localResult && localResult.transit_planets) {
+        return localResult;
+      }
+    } catch (clientErr) {
+      console.warn(
+        "Client-side WASM transit calculation failed, falling back to backend:",
+        clientErr,
+      );
+    }
+  }
+
   const res = await fetch(`${API_BASE}/calculate_transits`, {
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }),
@@ -233,6 +344,18 @@ export const calculateCalendar = async (payload: {
   masa_type?: string;
   is_adhik?: boolean;
 }) => {
+  if (isClient) {
+    try {
+      const { computeClientCalendar } = await import("../../lib/ephemeris/engine");
+      const localResult = await computeClientCalendar(payload);
+      if (localResult && localResult.days && localResult.days.length > 0) {
+        return localResult;
+      }
+    } catch (clientErr) {
+      console.warn("Client-side Calendar calculation failed, falling back to backend:", clientErr);
+    }
+  }
+
   const res = await fetch(`${API_BASE}/calculate_calendar`, {
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }),
@@ -300,6 +423,18 @@ export interface MuhurthaResponse {
 }
 
 export const calculateMuhurtha = async (payload: MuhurthaRequest): Promise<MuhurthaResponse> => {
+  if (isClient) {
+    try {
+      const { computeClientMuhurtha } = await import("../../lib/ephemeris/engine");
+      const localResult = await computeClientMuhurtha(payload);
+      if (localResult && localResult.recommendation) {
+        return localResult;
+      }
+    } catch (clientErr) {
+      console.warn("Client-side Muhurtha failed, falling back to backend:", clientErr);
+    }
+  }
+
   const res = await fetch(`${API_BASE}/calculate_muhurtha`, {
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }),

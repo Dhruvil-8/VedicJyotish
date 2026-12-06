@@ -1,16 +1,40 @@
 import type { MetadataRoute } from "next";
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://vedicjyotish.pages.dev").replace(
+  /\/+$/,
+  "",
+);
+
 export default function sitemap(): MetadataRoute.Sitemap {
+  const now = new Date();
   return [
     {
-      url: "https://vedic-jyotish.vercel.app",
-      lastModified: new Date(),
+      url: SITE_URL,
+      lastModified: now,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
-      url: "https://vedic-jyotish.vercel.app/privacy",
-      lastModified: new Date(),
+      url: `${SITE_URL}/panchanga`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    {
+      url: `${SITE_URL}/matching`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
+      url: `${SITE_URL}/related-sites`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    {
+      url: `${SITE_URL}/privacy`,
+      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.5,
     },

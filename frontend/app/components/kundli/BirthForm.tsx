@@ -1,13 +1,13 @@
 "use client";
 
-import { Calendar, ChevronRight, Clock, Globe, MapPin, RefreshCw, Search } from "lucide-react";
 import React, { useState } from "react";
+import { Calendar, Clock, MapPin, Search, Globe, ChevronRight, RefreshCw } from "lucide-react";
+import { calculateChart, searchCity } from "../ui/api";
 import { useCitySearch } from "../../hooks/useCitySearch";
 import { useToast } from "../../hooks/useToast";
 import { LANGUAGES } from "../../lib/constants";
 import { convertTo24Hour, normalizeDateInput } from "../../lib/helpers";
 import { setCachedLocation } from "../../lib/locationCache";
-import { calculateChart, searchCity } from "../ui/api";
 
 // In-memory cache to store API calculation results for duplicate inputs
 const chartCache = new Map<string, any>();
@@ -58,7 +58,7 @@ export default function BirthForm({
   const { results: cityResults, setResults: setCityResults } = useCitySearch(
     cityInput,
     selectedCity,
-    500,
+    500
   );
 
   const selectCity = (city: any) => {
@@ -104,10 +104,10 @@ export default function BirthForm({
         lat: cityToUse.lat,
         lon: cityToUse.lon,
       };
-
+      
       const cacheKey = `${payload.date}|${payload.time}|${payload.lat}|${payload.lon}`;
       let data: any;
-
+      
       if (chartCache.has(cacheKey)) {
         data = chartCache.get(cacheKey);
       } else {
@@ -247,20 +247,22 @@ export default function BirthForm({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             </div>
 
-            {cityResults.length > 0 && (
-              <div className="absolute z-50 w-full glass-parchment border border-border/50 mt-1 rounded-lg shadow-2xl overflow-hidden">
-                {cityResults.map((city, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => selectCity(city)}
-                    className="w-full text-left p-3 hover:bg-primary/10 font-serif text-sm border-b border-border/20 last:border-0 transition-colors cursor-pointer text-foreground"
-                  >
-                    {city.name}
-                  </button>
-                ))}
-              </div>
-            )}
+              {cityResults.length > 0 && (
+                <div
+                  className="absolute z-50 w-full glass-parchment border border-border/50 mt-1 rounded-lg shadow-2xl overflow-hidden"
+                >
+                  {cityResults.map((city, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => selectCity(city)}
+                      className="w-full text-left p-3 hover:bg-primary/10 font-serif text-sm border-b border-border/20 last:border-0 transition-colors cursor-pointer text-foreground"
+                    >
+                      {city.name}
+                    </button>
+                  ))}
+                </div>
+              )}
           </div>
 
           {/* Language */}

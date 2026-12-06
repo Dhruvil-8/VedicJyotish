@@ -1,28 +1,28 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import React, { useState, useRef, useEffect } from "react";
 import {
-  Briefcase,
-  Check,
-  Clock,
-  Coins,
-  Compass,
-  Copy,
-  ExternalLink,
-  Heart,
   MessageSquare,
+  ExternalLink,
+  Send,
+  Copy,
+  Check,
+  RotateCcw,
+  Sparkles,
   Mic,
   MicOff,
-  RotateCcw,
-  Send,
+  Briefcase,
+  Heart,
+  Coins,
   ShieldAlert,
-  Sparkles,
+  Clock,
+  Compass,
 } from "lucide-react";
-import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
-import { useToast } from "../../hooks/useToast";
 import { chatWithAstrologerStream } from "../ui/api";
+import { useToast } from "../../hooks/useToast";
+import { buildExternalLlmPrompt } from "../../lib/llmExport";
 
 interface ChatPanelProps {
   chartData: any;
@@ -188,7 +188,10 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
         (err) => {
           setChatHistory([
             ...updatedHistory,
-            { role: "model", text: err || "Error connecting to the celestial spheres." },
+            {
+              role: "model",
+              text: err || "Error connecting to the celestial spheres.",
+            },
           ]);
           setChatLoading(false);
         },
@@ -243,11 +246,11 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
       {/* Modern Full-Height Conversational Window */}
       <div className="glass-parchment rounded-2xl md:rounded-3xl border border-primary/20 shadow-2xl flex flex-col h-[calc(100dvh-200px)] min-h-[520px] max-w-5xl mx-auto overflow-hidden">
         {/* Top Header: Astrologer Status & Chart Intelligence Badge */}
-        <div className="px-4 py-3.5 bg-background/60 border-b border-primary/15 flex items-center justify-between gap-3 backdrop-blur-md">
+        <div className="px-3 sm:px-4 py-3 sm:py-3.5 bg-background/60 border-b border-primary/15 flex flex-wrap items-center justify-between gap-2.5 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <div className="relative">
               <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center text-primary font-heading font-bold text-xs shadow-inner">
-                🕉️
+                <Sparkles className="w-4 h-4 text-primary" />
               </div>
               <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-background animate-pulse" />
             </div>
@@ -276,11 +279,89 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
           </div>
 
           {/* Action Tools & Quota Pill */}
-          <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted/40 border border-border/40 text-[11px] font-heading text-muted-foreground">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={async () => {
+                const promptText = buildExternalLlmPrompt(chartData, userQuestion);
+                try {
+                  await navigator.clipboard.writeText(promptText);
+                  showToast(
+                    "Chart prompt copied! Paste into ChatGPT, Claude, or Gemini.",
+                    "success",
+                  );
+                } catch {
+                  showToast("Could not copy to clipboard.", "error");
+                }
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-heading text-primary bg-primary/10 border border-primary/25 rounded-lg hover:bg-primary/20 transition-all cursor-pointer"
+              title="Copy sanitized chart context for your own AI chat (works offline, $0 API cost)"
+            >
+              <Copy className="w-3 h-3" />
+              <span>Copy for AI</span>
+            </button>
+            <a
+              href={`https://chatgpt.com/?q=${encodeURIComponent(buildExternalLlmPrompt(chartData, userQuestion).slice(0, 3500))}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all"
+              title="Open in your own ChatGPT"
+            >
+              <span>ChatGPT</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
+            <a
+              href={`https://claude.ai/new?q=${encodeURIComponent(buildExternalLlmPrompt(chartData, userQuestion).slice(0, 3500))}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all"
+              title="Open in your own Claude"
+            >
+              <span>Claude</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
+            <button
+              type="button"
+              onClick={async () => {
+                const promptText = buildExternalLlmPrompt(chartData, userQuestion);
+                try {
+                  await navigator.clipboard.writeText(promptText);
+                  showToast("Chart prompt copied! Paste into Gemini.", "success");
+                } catch {
+                  showToast("Opening Gemini — use Copy for AI to paste your chart.", "info");
+                }
+                window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+              title="Copy chart prompt and open Google Gemini"
+            >
+              <span>Gemini</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </button>
+						<button
+							type="button"
+							onClick={async () => {
+								const promptText = buildExternalLlmPrompt(chartData, userQuestion);
+								try {
+									await navigator.clipboard.writeText(promptText);
+									showToast("Chart prompt copied! Paste into Gemini.", "success");
+								} catch {
+									showToast("Opening Gemini — use Copy for AI to paste your chart.", "info");
+								}
+								window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
+							}}
+							className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+							title="Copy chart prompt and open Google Gemini"
+						>
+							<span>Gemini</span>
+							<ExternalLink className="w-2.5 h-2.5" />
+						</button>
+
+            <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full bg-muted/40 border border-border/40 text-[11px] font-heading text-muted-foreground">
               <span className="font-bold text-primary">{userQuestionCount}</span>
               <span>/</span>
-              <span>{MAX_QUESTIONS} questions</span>
+              <span>{MAX_QUESTIONS}</span>
+              <span className="hidden sm:inline">questions</span>
             </div>
 
             {chatHistory.length > 0 && (
