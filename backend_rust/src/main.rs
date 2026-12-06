@@ -7,29 +7,20 @@
 //! - API key authentication, CORS, security headers, and rate limiting
 //! - Structured tracing-based logging
 
-mod ashtakavarga;
+pub use vedic_core::{
+    argala, ashtakavarga, calculator, chart, classical_rules, compatibility, constants, context,
+    dasha, drishti, maitri, models, service, shadbala, transit, yoga,
+};
+
 mod atlas;
-mod compatibility;
-mod yoga;
-mod constants;
-mod context;
 mod engine;
+mod error;
 mod gemini;
-mod models;
+mod muhurtha;
 mod panchanga;
 mod ratelimit;
-mod service;
 mod swiss;
 mod timezones;
-mod chart;
-mod drishti;
-mod maitri;
-mod argala;
-mod dasha;
-mod shadbala;
-mod error;
-mod classical_rules;
-mod muhurtha;
 
 pub use error::ApiError;
 

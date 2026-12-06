@@ -47,14 +47,22 @@ pub fn detect_topic_from_question(question: &str) -> &str {
 
 // ─── AI Chart Context Builders ───────────────────────────────────────────────
 
-pub fn build_ai_chart_context(chart: ChartResponse) -> AiChartContext {
+pub fn build_ai_chart_context(mut chart: ChartResponse) -> AiChartContext {
+    // Strip birth time and exact location/coordinates before building prompt_context
+    // or returning structured AI context, preserving birth_date only for age/time-aware synthesis.
+    chart.birth_time = "[REDACTED]".to_string();
+    chart.location.city = None;
+    chart.location.lat = 0.0;
+    chart.location.lon = 0.0;
+    chart.location.tz = 0.0;
+
     let prompt_context = render_prompt_context(&chart);
     AiChartContext {
         schema_version: "vedicjyotish.ai_context.v1".to_string(),
         safety: AiSafety {
             pii_removed: true,
             contains_birth_inputs: false,
-            guidance: "Use only the computed chart factors. Do not infer raw birth date, birth time, or exact coordinates. Do not provide medical, legal, financial, or fatalistic certainty.".to_string(),
+            guidance: "Birth time and exact coordinates are removed. Date of birth is preserved solely for age/time-aware synthesis. Do not provide medical, legal, financial, or fatalistic certainty.".to_string(),
         },
         calculation_profile: chart.profile.clone(),
         structured: chart,
@@ -1075,12 +1083,10 @@ fn append_filtered_doshas(chart: &ChartResponse, lines: &mut Vec<String>, patter
 
 fn render_prompt_context(chart: &ChartResponse) -> String {
     let mut lines = Vec::new();
-    
-    let city = chart.location.city.as_deref().unwrap_or("Unknown");
-    lines.push(format!(
-        "Subject Birth Details: Date of Birth={}, Time of Birth={}, Location={} (Lat: {:.4}, Lon: {:.4}, TZ: {} hours)",
-        chart.birth_date, chart.birth_time, city, chart.location.lat, chart.location.lon, chart.location.tz
-    ));
+
+    if !chart.birth_date.trim().is_empty() {
+        lines.push(format!("Subject Chronological Context: Date of Birth={}", chart.birth_date));
+    }
     
     lines.push(format!(
         "Calculation profile: ayanamsa={}, nodes={}, houses={}, dasha_year={}",

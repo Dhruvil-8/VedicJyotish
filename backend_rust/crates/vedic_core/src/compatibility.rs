@@ -155,12 +155,31 @@ const FOOT_RAJJU: [u8; 6] = [1, 9, 10, 18, 19, 27];
 
 /// Resolves the 1-indexed Rasi number (1 to 12) from Nakshatra index (1..27) and Pada (1..4)
 pub fn resolve_rasi(nakshatra: u8, pada: u8) -> u8 {
+    let nak = nakshatra.clamp(1, 27);
+    let pad = pada.clamp(1, 4);
     let nak_dur = 360.0 / 27.0;
     let rasi_dur = 360.0 / 12.0;
     let pada_dur = nak_dur / 4.0;
     let total_dur =
-        ((nakshatra - 1) as f64 * nak_dur) + ((pada - 1) as f64 * pada_dur) + (0.5 * pada_dur);
-    ((total_dur / rasi_dur) as u8) + 1
+        ((nak - 1) as f64 * nak_dur) + ((pad - 1) as f64 * pada_dur) + (0.5 * pada_dur);
+    (((total_dur / rasi_dur) as u8) + 1).clamp(1, 12)
+}
+
+/// Validates and computes Guna Milan score, returning an error if indices are out of range.
+pub fn try_compute_guna_milan(
+    boy_nak: u8,
+    boy_pada: u8,
+    girl_nak: u8,
+    girl_pada: u8,
+    method: &str,
+) -> Result<CompatibilityResponse, String> {
+    if !(1..=27).contains(&boy_nak) || !(1..=27).contains(&girl_nak) {
+        return Err("Nakshatra index must be between 1 and 27.".to_string());
+    }
+    if !(1..=4).contains(&boy_pada) || !(1..=4).contains(&girl_pada) {
+        return Err("Pada must be between 1 and 4.".to_string());
+    }
+    Ok(compute_guna_milan(boy_nak, boy_pada, girl_nak, girl_pada, method))
 }
 
 /// Computes Guna Milan score between boy and girl.
@@ -172,6 +191,11 @@ pub fn compute_guna_milan(
     girl_pada: u8,
     method: &str,
 ) -> CompatibilityResponse {
+    let boy_nak = boy_nak.clamp(1, 27);
+    let boy_pada = boy_pada.clamp(1, 4);
+    let girl_nak = girl_nak.clamp(1, 27);
+    let girl_pada = girl_pada.clamp(1, 4);
+
     let boy_rasi = resolve_rasi(boy_nak, boy_pada);
     let girl_rasi = resolve_rasi(girl_nak, girl_pada);
 
@@ -368,6 +392,25 @@ pub fn compute_guna_milan(
         total_score,
         max_score: 36.0,
         minimum_porutham_matched,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_try_compute_guna_milan_rejects_out_of_range() {
+        assert!(try_compute_guna_milan(0, 1, 1, 1, "North").is_err());
+        assert!(try_compute_guna_milan(28, 1, 1, 1, "North").is_err());
+        assert!(try_compute_guna_milan(1, 0, 1, 1, "North").is_err());
+        assert!(try_compute_guna_milan(1, 5, 1, 1, "North").is_err());
+        assert!(try_compute_guna_milan(1, 1, 1, 1, "North").is_ok());
+    }
+
+    #[test]
+    fn test_compute_guna_milan_clamps_without_panic() {
+        let _ = compute_guna_milan(0, 0, 255, 255, "North");
     }
 }
 
