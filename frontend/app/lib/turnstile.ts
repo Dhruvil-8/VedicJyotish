@@ -1,7 +1,23 @@
 const encoder = new TextEncoder();
 
 export function getTurnstileSecret(): string {
-  const raw = process.env.TURNSTILE_SECRET_KEY || "";
+  const raw =
+    process.env.TURNSTILE_SECRET_KEY ||
+    (typeof globalThis !== "undefined" && (globalThis as any).TURNSTILE_SECRET_KEY) ||
+    (typeof globalThis !== "undefined" && (globalThis as any).__ENV__?.TURNSTILE_SECRET_KEY) ||
+    "";
+  return String(raw)
+    .replace(/^["']|["']$/g, "")
+    .trim();
+}
+
+export function getTurnstileSiteKey(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
+    (typeof globalThis !== "undefined" && (globalThis as any).NEXT_PUBLIC_TURNSTILE_SITE_KEY) ||
+    (typeof globalThis !== "undefined" &&
+      (globalThis as any).__ENV__?.NEXT_PUBLIC_TURNSTILE_SITE_KEY) ||
+    "";
   return String(raw)
     .replace(/^["']|["']$/g, "")
     .trim();
@@ -58,8 +74,8 @@ export async function verifyTurnstileToken(
   token: string,
   secret: string,
   remoteIp?: string,
-): Promise<boolean> {
-  if (!token || token.length > 4096) return false;
+): Promise<{ ok: boolean; errorCodes?: string[] }> {
+  if (!token || token.length > 4096) return { ok: false, errorCodes: ["missing-input-response"] };
   const form = new URLSearchParams();
   form.set("secret", secret);
   form.set("response", token);
@@ -70,7 +86,7 @@ export async function verifyTurnstileToken(
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: form.toString(),
   });
-  if (!res.ok) return false;
-  const data = (await res.json()) as { success?: boolean };
-  return data.success === true;
+  if (!res.ok) return { ok: false, errorCodes: [`http-${res.status}`] };
+  const data = (await res.json()) as { success?: boolean; "error-codes"?: string[] };
+  return { ok: data.success === true, errorCodes: data["error-codes"] };
 }

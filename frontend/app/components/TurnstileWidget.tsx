@@ -12,6 +12,7 @@ declare global {
           appearance?: "always" | "execute" | "interaction-only";
           callback: (token: string) => void;
           "expired-callback"?: () => void;
+          "error-callback"?: () => void;
         },
       ) => string;
       reset: (widgetId: string) => void;
@@ -20,15 +21,33 @@ declare global {
   }
 }
 
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
+const BUILD_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
 export default function TurnstileWidget() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const [siteKey, setSiteKey] = useState(BUILD_SITE_KEY);
   const [verified, setVerified] = useState(false);
 
+  // Fallback: if NEXT_PUBLIC_TURNSTILE_SITE_KEY wasn't available at build time, read from /api/turnstile
   useEffect(() => {
-    if (!SITE_KEY) return;
+    if (siteKey) return;
+    let cancelled = false;
+    fetch("/api/turnstile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.siteKey) {
+          setSiteKey(String(data.siteKey));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [siteKey]);
+
+  useEffect(() => {
+    if (!siteKey) return;
 
     let cancelled = false;
 
@@ -41,6 +60,12 @@ export default function TurnstileWidget() {
         });
         if (res.ok && !cancelled) {
           setVerified(true);
+        } else if (!cancelled && widgetIdRef.current && window.turnstile) {
+          setTimeout(() => {
+            if (!cancelled && widgetIdRef.current && window.turnstile) {
+              window.turnstile.reset(widgetIdRef.current);
+            }
+          }, 2000);
         }
       } catch {
         // Silent retry on next challenge cycle
@@ -50,7 +75,7 @@ export default function TurnstileWidget() {
     const mountWidget = () => {
       if (cancelled || !containerRef.current || !window.turnstile || widgetIdRef.current) return;
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
-        sitekey: SITE_KEY,
+        sitekey: siteKey,
         appearance: "interaction-only",
         callback: (token) => {
           void verifyToken(token);
@@ -59,6 +84,15 @@ export default function TurnstileWidget() {
           if (!cancelled) setVerified(false);
           if (widgetIdRef.current && window.turnstile) {
             window.turnstile.reset(widgetIdRef.current);
+          }
+        },
+        "error-callback": () => {
+          if (!cancelled && widgetIdRef.current && window.turnstile) {
+            setTimeout(() => {
+              if (!cancelled && widgetIdRef.current && window.turnstile) {
+                window.turnstile.reset(widgetIdRef.current);
+              }
+            }, 2000);
           }
         },
       });
@@ -89,14 +123,9 @@ export default function TurnstileWidget() {
         widgetIdRef.current = null;
       }
     };
-  }, []);
+  }, [siteKey]);
 
-  if (!SITE_KEY) return null;
+  if (!siteKey) return null;
 
-  return (
-    <div
-      ref={containerRef}
-      className={verified ? "hidden" : "fixed bottom-2 right-2 z-50"}
-    />
-  );
+  return <div ref={containerRef} className={verified ? "hidden" : "fixed bottom-2 right-2 z-50"} />;
 }

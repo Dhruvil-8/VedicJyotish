@@ -1,7 +1,21 @@
 import type { NextRequest } from "next/server";
-import { getTurnstileSecret, signHumanSession, verifyTurnstileToken } from "@/app/lib/turnstile";
+import {
+  getTurnstileSecret,
+  getTurnstileSiteKey,
+  signHumanSession,
+  verifyTurnstileToken,
+} from "@/app/lib/turnstile";
 
 export const runtime = "edge";
+
+export async function GET(): Promise<Response> {
+  const secret = getTurnstileSecret();
+  const siteKey = getTurnstileSiteKey();
+  return Response.json({
+    enabled: Boolean(secret),
+    siteKey,
+  });
+}
 
 export async function POST(req: NextRequest): Promise<Response> {
   const secret = getTurnstileSecret();
@@ -20,9 +34,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const remoteIp = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || undefined;
-  const ok = await verifyTurnstileToken(token, secret, remoteIp);
+  const { ok, errorCodes } = await verifyTurnstileToken(token, secret, remoteIp);
   if (!ok) {
-    return Response.json({ detail: "Turnstile verification failed." }, { status: 403 });
+    return Response.json(
+      { detail: "Turnstile verification failed.", errorCodes: errorCodes || [] },
+      { status: 403 },
+    );
   }
 
   const signed = await signHumanSession(secret, 7200);
