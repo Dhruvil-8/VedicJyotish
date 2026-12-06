@@ -64,10 +64,12 @@ export function buildStructuredChartContext(chart: any): {
   let currentAntar = "Unknown";
   if (Array.isArray(s.vimshottari_timeline) && s.vimshottari_timeline.length > 0) {
     const now = new Date();
+    const getStart = (d: any) => d?.start || d?.start_date || "";
+    const getEnd = (d: any) => d?.end || d?.end_date || "";
     const isRangeActive = (d: any) => {
       if (d?.is_current) return true;
-      const st = parseDashaDate(d?.start_date);
-      const en = parseDashaDate(d?.end_date);
+      const st = parseDashaDate(getStart(d));
+      const en = parseDashaDate(getEnd(d));
       return Boolean(st && en && now >= st && now <= en);
     };
 
@@ -75,11 +77,11 @@ export function buildStructuredChartContext(chart: any): {
     const active = activeIdx >= 0 ? s.vimshottari_timeline[activeIdx] : s.vimshottari_timeline[0];
 
     if (active) {
-      currentMaha = `${active.lord} (${active.start_date} - ${active.end_date})`;
+      currentMaha = `${active.lord} (${getStart(active)} - ${getEnd(active)})`;
       if (Array.isArray(active.antardashas)) {
         const curAd = active.antardashas.find(isRangeActive);
         if (curAd) {
-          currentAntar = `${curAd.lord} (${curAd.start_date} - ${curAd.end_date})`;
+          currentAntar = `${curAd.lord} (${getStart(curAd)} - ${getEnd(curAd)})`;
         }
       }
     }
@@ -88,20 +90,20 @@ export function buildStructuredChartContext(chart: any): {
     lines.push("", "Full Vimshottari Mahadasha Timeline:");
     s.vimshottari_timeline.forEach((md: any, idx: number) => {
       const marker = idx === activeIdx ? " [ACTIVE]" : "";
-      lines.push(`  - ${md.lord}: ${md.start_date} to ${md.end_date}${marker}`);
+      lines.push(`  - ${md.lord}: ${getStart(md)} to ${getEnd(md)}${marker}`);
 
       // Include all Antardashas for the active (and next) Mahadasha
       if ((idx === activeIdx || idx === activeIdx + 1) && Array.isArray(md.antardashas)) {
         for (const ad of md.antardashas) {
           const adActive = idx === activeIdx && isRangeActive(ad);
           lines.push(
-            `      • ${md.lord}/${ad.lord}: ${ad.start_date} to ${ad.end_date}${adActive ? " [ACTIVE]" : ""}`,
+            `      • ${md.lord}/${ad.lord}: ${getStart(ad)} to ${getEnd(ad)}${adActive ? " [ACTIVE]" : ""}`,
           );
           if (adActive && Array.isArray(ad.pratyantardashas)) {
             const padStr = ad.pratyantardashas
               .map(
                 (pad: any) =>
-                  `${pad.lord} (${pad.start_date}..${pad.end_date}${isRangeActive(pad) ? "*" : ""})`,
+                  `${pad.lord} (${getStart(pad)}..${getEnd(pad)}${isRangeActive(pad) ? "*" : ""})`,
               )
               .join(", ");
             if (padStr) {
@@ -164,9 +166,14 @@ export function buildStructuredChartContext(chart: any): {
     const vargaKeys = ["D2", "D4", "D7", "D10", "D12", "D60"];
     const vargaLines: string[] = [];
     for (const vk of vargaKeys) {
-      const vMap = s.divisional_planets[vk];
-      if (vMap && typeof vMap === "object") {
-        const items = Object.entries(vMap).map(([planet, sign]) => `${planet}:${sign}`);
+      const vData = s.divisional_planets[vk];
+      if (Array.isArray(vData)) {
+        const items = vData
+          .filter((row: any) => row?.name && row?.sign)
+          .map((row: any) => `${row.name}:${row.sign}`);
+        if (items.length > 0) vargaLines.push(`  ${vk}: ${items.join(", ")}`);
+      } else if (vData && typeof vData === "object") {
+        const items = Object.entries(vData).map(([planet, sign]) => `${planet}:${sign}`);
         if (items.length > 0) vargaLines.push(`  ${vk}: ${items.join(", ")}`);
       }
     }
@@ -180,7 +187,8 @@ export function buildStructuredChartContext(chart: any): {
     const activeYogas = s.yogas
       .filter((y: any) => y.present !== false)
       .map(
-        (y: any) => `  ${y.name}${y.category ? ` (${y.category})` : ""}: ${y.description || ""}`,
+        (y: any) =>
+          `  ${y.name}${y.type || y.category ? ` (${y.type || y.category})` : ""}: ${y.description || ""}`,
       );
     if (activeYogas.length > 0) {
       lines.push("", "Yogas Detected:", ...activeYogas);
