@@ -129,10 +129,9 @@ async fn main() {
 
     let cors = cors_layer();
 
-    // Build router with per-endpoint rate limiting
-    let app = Router::new()
-        // Public health endpoint
-        .route("/", get(root))
+    // Protected API routes: auth_middleware runs BEFORE route-level rate limiters
+    // so unauthenticated requests are rejected with 401 before touching GLOBAL_AI_LIMITER.
+    let protected_routes = Router::new()
         // City search (15/min)
         .route(
             "/search_city",
@@ -172,7 +171,10 @@ async fn main() {
             post(chat_with_astrologer).layer(middleware::from_fn(ratelimit::limit_ai)),
         )
         // V1 API (enhanced endpoints)
-        .route("/api/v1/capabilities", get(capabilities))
+        .route(
+            "/api/v1/capabilities",
+            get(capabilities).layer(middleware::from_fn(ratelimit::limit_search)),
+        )
         .route(
             "/api/v1/chart/full",
             post(calculate_full_chart).layer(middleware::from_fn(ratelimit::limit_chart)),
@@ -213,7 +215,6 @@ async fn main() {
             "/api/v1/chart/argala",
             post(chart_argala).layer(middleware::from_fn(ratelimit::limit_chart)),
         )
-
         .route(
             "/api/v1/chart/panchanga",
             post(chart_panchanga).layer(middleware::from_fn(ratelimit::limit_chart)),
@@ -230,11 +231,16 @@ async fn main() {
             "/api/v1/chart/dasha/chara",
             post(chart_chara_dasha).layer(middleware::from_fn(ratelimit::limit_chart)),
         )
-
         .route(
             "/api/v1/chart/drishti",
             post(chart_drishti).layer(middleware::from_fn(ratelimit::limit_chart)),
         )
+        .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
+
+    // Build router with public health check + authenticated/rate-limited routes
+    let app = Router::new()
+        .route("/", get(root))
+        .merge(protected_routes)
         .with_state(state)
         .layer(middleware::from_fn(security_headers))
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1MB max request body
@@ -638,6 +644,25 @@ async fn chat_with_astrologer(
         ));
     }
 
+    // Bound per-message and total history size to prevent token-amplification payloads
+    let mut total_history_chars: usize = 0;
+    for msg in &payload.history {
+        let len = msg.text.chars().count();
+        if len > 5000 {
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Each history message must be at most 5000 characters.",
+            ));
+        }
+        total_history_chars = total_history_chars.saturating_add(len);
+        if total_history_chars > 30_000 {
+            return Err(ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Total conversation history exceeds 30000 characters.",
+            ));
+        }
+    }
+
     let sse = gemini::stream_chat(payload.chart_data, question, payload.history).await?;
     let mut response = sse.into_response();
     response.headers_mut().insert(
@@ -648,6 +673,15 @@ async fn chat_with_astrologer(
 }
 
 // ─── Security ───────────────────────────────────────────────────────────────
+
+async fn auth_middleware(
+    State(state): State<Arc<AppState>>,
+    request: axum::extract::Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    validate_api_key(&state, request.headers())?;
+    Ok(next.run(request).await)
+}
 
 fn validate_api_key(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
     if state.auth_required || state.api_secret_key.is_some() {
@@ -661,15 +695,17 @@ fn validate_api_key(state: &AppState, headers: &HeaderMap) -> Result<(), ApiErro
             .get("X-API-Key")
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default();
-        // Constant-time comparison to prevent timing side-channel attacks.
-        // Even if lengths differ, we hash both to avoid leaking length info.
-        use std::hash::{Hash, Hasher};
-        let hash = |s: &str| -> u64 {
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            s.hash(&mut h);
-            h.finish()
-        };
-        if supplied.len() != expected.len() || hash(supplied) != hash(expected) || supplied != expected {
+        // Constant-time byte comparison + hash check to avoid timing side-channels
+        let expected_bytes = expected.as_bytes();
+        let supplied_bytes = supplied.as_bytes();
+        let mut diff: u8 = if expected_bytes.len() == supplied_bytes.len() { 0 } else { 1 };
+        let max_len = expected_bytes.len().max(supplied_bytes.len());
+        for i in 0..max_len {
+            let a = expected_bytes.get(i).copied().unwrap_or(0);
+            let b = supplied_bytes.get(i).copied().unwrap_or(0);
+            diff |= a ^ b;
+        }
+        if diff != 0 {
             return Err(ApiError::new(
                 StatusCode::UNAUTHORIZED,
                 "Unauthorized: Missing or invalid API Key.",

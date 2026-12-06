@@ -88,34 +88,46 @@ static GLOBAL_AI_LIMITER: Lazy<Mutex<TokenBucket>> = Lazy::new(|| {
     Mutex::new(TokenBucket::new(10.0, 10.0 / 60.0))
 });
 
-/// Evict IP entries idle for longer than the cutoff to prevent unbounded memory growth.
-/// Runs probabilistically when the map exceeds a threshold to minimize overhead.
+/// Evict IP entries idle for longer than the cutoff and enforce a hard capacity cap
+/// to prevent unbounded memory growth under header-rotation floods.
 const STALE_CUTOFF: Duration = Duration::from_secs(600); // 10 minutes
 const CLEANUP_THRESHOLD: usize = 100;
+const MAX_TRACKED_IPS: usize = 10_000;
 
 fn maybe_cleanup(limiters: &mut HashMap<String, IpLimiters>) {
     if limiters.len() > CLEANUP_THRESHOLD {
         let cutoff = Instant::now() - STALE_CUTOFF;
         limiters.retain(|_, v| v.last_seen > cutoff);
     }
+    if limiters.len() > MAX_TRACKED_IPS {
+        // Evict the oldest entries down to 75% capacity
+        let target = (MAX_TRACKED_IPS * 3) / 4;
+        let mut entries: Vec<(String, Instant)> = limiters
+            .iter()
+            .map(|(k, v)| (k.clone(), v.last_seen))
+            .collect();
+        entries.sort_by_key(|(_, ts)| *ts);
+        let remove_count = limiters.len().saturating_sub(target);
+        for (k, _) in entries.into_iter().take(remove_count) {
+            limiters.remove(&k);
+        }
+    }
 }
 
-fn is_private_ip(ip_str: &str) -> bool {
-    if let Ok(ip) = ip_str.parse::<std::net::IpAddr>() {
-        match ip {
-            std::net::IpAddr::V4(ipv4) => {
-                ipv4.is_loopback()
-                    || ipv4.is_private()
-                    || ipv4.is_link_local()
-                    || ipv4.is_broadcast()
-                    || ipv4.is_unspecified()
-            }
-            std::net::IpAddr::V6(ipv6) => {
-                ipv6.is_loopback() || ipv6.is_unspecified()
-            }
+fn parse_valid_ip(ip_str: &str) -> Option<std::net::IpAddr> {
+    ip_str.trim().parse::<std::net::IpAddr>().ok()
+}
+
+fn is_private_ip_addr(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ipv4) => {
+            ipv4.is_loopback()
+                || ipv4.is_private()
+                || ipv4.is_link_local()
+                || ipv4.is_broadcast()
+                || ipv4.is_unspecified()
         }
-    } else {
-        false
+        std::net::IpAddr::V6(ipv6) => ipv6.is_loopback() || ipv6.is_unspecified(),
     }
 }
 
@@ -123,38 +135,37 @@ fn is_private_ip(ip_str: &str) -> bool {
 fn get_real_ip(headers: &header::HeaderMap) -> String {
     // 1. Cloudflare Connecting IP (Hugging Face Spaces runs behind Cloudflare)
     if let Some(cf_ip) = headers.get("cf-connecting-ip").and_then(|v| v.to_str().ok()) {
-        let trimmed = cf_ip.trim();
-        if !trimmed.is_empty() && !is_private_ip(trimmed) {
-            return trimmed.to_string();
+        if let Some(ip) = parse_valid_ip(cf_ip) {
+            if !is_private_ip_addr(ip) {
+                return ip.to_string();
+            }
         }
     }
 
     // 2. X-Real-IP header set by upstream reverse proxy
     if let Some(real_ip) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
-        let trimmed = real_ip.trim();
-        if !trimmed.is_empty() && !is_private_ip(trimmed) {
-            return trimmed.to_string();
+        if let Some(ip) = parse_valid_ip(real_ip) {
+            if !is_private_ip_addr(ip) {
+                return ip.to_string();
+            }
         }
     }
 
-    // 3. X-Forwarded-For: find the first non-private public IP address
+    // 3. X-Forwarded-For: take the rightmost non-private valid IP appended by trusted proxies
     if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-        let parts: Vec<&str> = xff
+        let parts: Vec<std::net::IpAddr> = xff
             .split(',')
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
+            .filter_map(parse_valid_ip)
             .collect();
 
-        // Check for the first legitimate public client IP
-        for &part in &parts {
-            if !is_private_ip(part) {
-                return part.to_string();
+        for &ip in parts.iter().rev() {
+            if !is_private_ip_addr(ip) {
+                return ip.to_string();
             }
         }
 
-        // Fallback to first part if all are internal/test IPs
-        if let Some(&first) = parts.first() {
-            return first.to_string();
+        if let Some(&last) = parts.last() {
+            return last.to_string();
         }
     }
 
@@ -172,70 +183,92 @@ fn rate_limit_response(detail: &str) -> Response {
 /// Rate-limit middleware for search endpoints (15/min per IP).
 pub async fn limit_search(request: Request, next: Next) -> Response {
     let ip = get_real_ip(request.headers());
-    
+
     let allowed = {
-        let mut limiters = IP_LIMITERS.lock().unwrap();
+        let mut limiters = IP_LIMITERS.lock().unwrap_or_else(|e| e.into_inner());
         let ip_limiter = limiters.entry(ip).or_insert_with(IpLimiters::new);
         ip_limiter.last_seen = Instant::now();
         let result = ip_limiter.search.check_and_consume(1.0);
         maybe_cleanup(&mut limiters);
         result
     };
-    
+
     if !allowed {
         return rate_limit_response("Rate limit exceeded for city search. Please slow down and try again.");
     }
-    
+
     next.run(request).await
 }
 
 /// Rate-limit middleware for chart calculation endpoints (10/min per IP).
 pub async fn limit_chart(request: Request, next: Next) -> Response {
     let ip = get_real_ip(request.headers());
-    
+
     let allowed = {
-        let mut limiters = IP_LIMITERS.lock().unwrap();
+        let mut limiters = IP_LIMITERS.lock().unwrap_or_else(|e| e.into_inner());
         let ip_limiter = limiters.entry(ip).or_insert_with(IpLimiters::new);
         ip_limiter.last_seen = Instant::now();
         let result = ip_limiter.chart.check_and_consume(1.0);
         maybe_cleanup(&mut limiters);
         result
     };
-    
+
     if !allowed {
         return rate_limit_response("Rate limit exceeded for chart calculation. Please slow down and try again.");
     }
-    
+
     next.run(request).await
 }
 
 /// Rate-limit middleware for AI-powered endpoints (5/min per IP + 10/min global protection).
 pub async fn limit_ai(request: Request, next: Next) -> Response {
     let ip = get_real_ip(request.headers());
-    
+
     // Check per-IP limit first
     let allowed_ip = {
-        let mut limiters = IP_LIMITERS.lock().unwrap();
+        let mut limiters = IP_LIMITERS.lock().unwrap_or_else(|e| e.into_inner());
         let ip_limiter = limiters.entry(ip).or_insert_with(IpLimiters::new);
         ip_limiter.last_seen = Instant::now();
         let result = ip_limiter.ai.check_and_consume(1.0);
         maybe_cleanup(&mut limiters);
         result
     };
-    
+
     if !allowed_ip {
         return rate_limit_response("AI request limit reached for your connection (max 5/minute). Please wait a moment.");
     }
 
     // Check global capacity to safeguard the shared Gemini API 15 RPM quota
     let allowed_global = {
-        let mut global = GLOBAL_AI_LIMITER.lock().unwrap();
+        let mut global = GLOBAL_AI_LIMITER.lock().unwrap_or_else(|e| e.into_inner());
         global.check_and_consume(1.0)
     };
 
     if !allowed_global {
         return rate_limit_response("The AI astrologer is currently handling multiple requests. Please retry in a few seconds.");
     }
-    
+
     next.run(request).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_get_real_ip_uses_rightmost_non_private_xff_and_ignores_invalid() {
+        let mut headers = header::HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            header::HeaderValue::from_static("not-an-ip, 203.0.113.1, 198.51.100.2, 10.0.0.5"),
+        );
+        assert_eq!(get_real_ip(&headers), "198.51.100.2");
+
+        let mut spoof = header::HeaderMap::new();
+        spoof.insert(
+            "cf-connecting-ip",
+            header::HeaderValue::from_static("invalid-header-string"),
+        );
+        assert_eq!(get_real_ip(&spoof), "127.0.0.1");
+    }
 }

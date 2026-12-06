@@ -13,6 +13,13 @@ use crate::{
     swiss,
 };
 
+fn into_jstring(env: &mut JNIEnv, value: &str) -> jstring {
+    match env.new_string(value) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 /// Initialize custom Swiss Ephemeris data path if ephemeris files are deployed on Android.
 /// If not called, Swiss Ephemeris automatically uses built-in high-precision Moshier analytical ephemeris.
 #[no_mangle]
@@ -21,17 +28,21 @@ pub extern "system" fn Java_com_example_vedicjyotish_data_astrology_RustBridge_i
     _class: JClass,
     path: JString,
 ) {
-    if let Ok(p) = env.get_string(&path) {
-        let path_str: String = p.into();
-        if !path_str.is_empty() {
-            if let Ok(c_path) = std::ffi::CString::new(path_str) {
-                let _guard = swiss::SWISS_LOCK.lock().expect("Swiss lock poisoned");
-                unsafe {
-                    swiss_eph::swe_set_ephe_path(c_path.as_ptr());
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if let Ok(p) = env.get_string(&path) {
+            let path_str: String = p.into();
+            if !path_str.is_empty() {
+                if let Ok(c_path) = std::ffi::CString::new(path_str) {
+                    let _guard = swiss::SWISS_LOCK
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    unsafe {
+                        swiss_eph::swe_set_ephe_path(c_path.as_ptr());
+                    }
                 }
             }
         }
-    }
+    }));
 }
 
 /// Calculate a full Vedic Birth Chart (Kundali, Navamsha, Vargas D1-D60, Dashas, Ashtakavarga,
@@ -136,40 +147,41 @@ pub extern "system" fn Java_com_example_vedicjyotish_data_astrology_RustBridge_c
     _class: JClass,
     input_json: JString,
 ) -> jstring {
-    let input: String = match env.get_string(&input_json) {
-        Ok(s) => s.into(),
-        Err(e) => {
-            return env
-                .new_string(format!("{{\"error\":\"Invalid UTF-8 string: {}\"}}", e))
-                .unwrap()
-                .into_raw();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let input: String = match env.get_string(&input_json) {
+            Ok(s) => s.into(),
+            Err(e) => {
+                return format!("{{\"error\":\"Invalid UTF-8 string: {}\"}}", e);
+            }
+        };
+
+        let req: MatchRequest = match serde_json::from_str(&input) {
+            Ok(r) => r,
+            Err(e) => {
+                return format!("{{\"error\":\"Failed to parse MatchRequest JSON: {}\"}}", e);
+            }
+        };
+
+        let report = match compatibility::try_compute_guna_milan(
+            req.boy_nak_idx,
+            req.boy_pada,
+            req.girl_nak_idx,
+            req.girl_pada,
+            &req.method,
+        ) {
+            Ok(r) => r,
+            Err(e) => return format!("{{\"error\":\"{}\"}}", e),
+        };
+
+        match serde_json::to_string(&report) {
+            Ok(json_str) => json_str,
+            Err(e) => format!("{{\"error\":\"Failed to serialize compatibility: {}\"}}", e),
         }
-    };
+    }));
 
-    let req: MatchRequest = match serde_json::from_str(&input) {
-        Ok(r) => r,
-        Err(e) => {
-            return env
-                .new_string(format!("{{\"error\":\"Failed to parse MatchRequest JSON: {}\"}}", e))
-                .unwrap()
-                .into_raw();
-        }
-    };
-
-    let report = compatibility::compute_guna_milan(
-        req.boy_nak_idx,
-        req.boy_pada,
-        req.girl_nak_idx,
-        req.girl_pada,
-        &req.method,
-    );
-
-    match serde_json::to_string(&report) {
-        Ok(json_str) => env.new_string(json_str).unwrap().into_raw(),
-        Err(e) => env
-            .new_string(format!("{{\"error\":\"Failed to serialize compatibility: {}\"}}", e))
-            .unwrap()
-            .into_raw(),
+    match result {
+        Ok(payload) => into_jstring(&mut env, &payload),
+        Err(_) => into_jstring(&mut env, "{\"error\":\"Internal native calculation panic\"}"),
     }
 }
 
