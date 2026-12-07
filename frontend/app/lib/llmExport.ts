@@ -43,14 +43,15 @@ export function buildStructuredChartContext(chart: any): {
       `Ascendant (Lagna): ${s.ascendant.sign} (${Number(s.ascendant.degree || 0).toFixed(2)}°)`,
     );
   }
-  const moonSign = s.moon_intelligence?.rashi || s.moon_intelligence?.sign || "?";
+  const moonSign = s.moon_intelligence?.sign || s.moon_intelligence?.rashi || "?";
   const moonNak = s.moon_intelligence?.nakshatra || "?";
   const moonPada = s.moon_intelligence?.pada || 1;
-  const pakshaBala =
-    s.moon_intelligence?.paksha_bala != null
+  const moonStrength = s.moon_intelligence?.strength
+    ? ` (${s.moon_intelligence.strength})`
+    : s.moon_intelligence?.paksha_bala != null
       ? ` (Paksha Bala: ${s.moon_intelligence.paksha_bala})`
       : "";
-  lines.push(`Moon: ${moonSign} in ${moonNak} Pada ${moonPada}${pakshaBala}`);
+  lines.push(`Moon: ${moonSign} in ${moonNak} Pada ${moonPada}${moonStrength}`);
 
   if (s.panchanga) {
     const p = s.panchanga;
@@ -195,16 +196,29 @@ export function buildStructuredChartContext(chart: any): {
     }
   }
 
-  // Doshas
+  // Doshas (aligned with vedic_core::models::DoshaResponse)
   if (s.doshas && typeof s.doshas === "object") {
     const dList: string[] = [];
-    if (s.doshas.manglik?.present)
-      dList.push(`Manglik Dosha (${s.doshas.manglik.severity || "Present"})`);
-    if (s.doshas.kaal_sarpa?.present)
-      dList.push(`Kaal Sarpa Dosha (${s.doshas.kaal_sarpa.type || "Present"})`);
-    if (s.doshas.pitra_dosha?.present) dList.push("Pitra Dosha");
-    if (s.doshas.guru_chandala?.present) dList.push("Guru Chandala Dosha");
-    if (s.doshas.ganda_moola?.present) dList.push("Ganda Moola Dosha");
+    const doshaEntries: Array<[string, string]> = [
+      ["manglik_lagna", "Manglik Dosha (Lagna)"],
+      ["manglik_moon", "Manglik Dosha (Moon)"],
+      ["manglik_venus", "Manglik Dosha (Venus)"],
+      ["kala_sarpa", "Kala Sarpa Dosha"],
+      ["pitru", "Pitru Dosha"],
+      ["guru_chandala", "Guru Chandala Dosha"],
+      ["kalathra_lagna", "Kalathra Dosha (Lagna)"],
+      ["kalathra_moon", "Kalathra Dosha (Moon)"],
+      ["ganda_moola", "Ganda Moola Dosha"],
+      ["ghata", "Ghata Dosha"],
+      ["shrapit", "Shrapit Dosha"],
+    ];
+    for (const [key, label] of doshaEntries) {
+      const d = s.doshas[key];
+      if (d?.present) {
+        const extra = d.severity || d.type || d.description || "";
+        dList.push(extra ? `${label}: ${extra}` : label);
+      }
+    }
     if (dList.length > 0) {
       lines.push("", "Doshas:", ...dList.map((d) => `  - ${d}`));
     }
