@@ -4,8 +4,13 @@ import {
   computeClientGunaMilan,
   computeClientMuhurtha,
   computeClientTransits,
+  setPrecompiledWasmModules,
   setWasmBaseUrl,
 } from "@/app/lib/ephemeris/engine";
+// @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
+import sweWasmModule from "../../../public/swisseph.wasm?module";
+// @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
+import vedicWasmModule from "../../../public/vedic_wasm_bg.wasm?module";
 
 export const runtime = "edge";
 
@@ -167,6 +172,7 @@ export async function POST(req: NextRequest) {
     const toolName = String(params?.name || "");
     const args = (params?.arguments || {}) as Record<string, any>;
     const origin = new URL(req.url).origin;
+    setPrecompiledWasmModules({ swisseph: sweWasmModule, vedic: vedicWasmModule });
     setWasmBaseUrl(origin);
 
     try {

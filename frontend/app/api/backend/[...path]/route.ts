@@ -1,6 +1,11 @@
 import { NextRequest } from "next/server";
 import { handleChatStream, handleReportStream } from "@/app/lib/geminiStream";
 import { getTurnstileSecret, verifyHumanSession } from "@/app/lib/turnstile";
+import { setPrecompiledWasmModules } from "@/app/lib/ephemeris/engine";
+// @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
+import sweWasmModule from "../../../../public/swisseph.wasm?module";
+// @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
+import vedicWasmModule from "../../../../public/vedic_wasm_bg.wasm?module";
 
 const ALLOWED_GET_PATHS = new Set(["search_city", "health", "api/v1/capabilities"]);
 
@@ -211,6 +216,7 @@ async function proxyRequest(
           if (subpath === "generate_report") {
             return await handleReportStream(body, geminiApiKey);
           } else if (subpath === "chat_with_astrologer") {
+            setPrecompiledWasmModules({ swisseph: sweWasmModule, vedic: vedicWasmModule });
             return await handleChatStream(
               body.chart_data,
               body.question,

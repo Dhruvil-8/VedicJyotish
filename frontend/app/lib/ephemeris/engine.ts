@@ -8,6 +8,20 @@ let sweModuleInstance: any = null;
 let swePromise: Promise<any> | null = null;
 let wasmInitPromise: Promise<any> | null = null;
 let customWasmBaseUrl = "";
+let precompiledSweModule: WebAssembly.Module | null = null;
+let precompiledVedicModule: WebAssembly.Module | null = null;
+
+/**
+ * Configure precompiled WebAssembly.Module instances for Cloudflare Workers / Edge Runtime
+ * (where dynamic WebAssembly.instantiate(ArrayBuffer) is disallowed by the embedder).
+ */
+export function setPrecompiledWasmModules(mods: {
+  swisseph?: WebAssembly.Module | null;
+  vedic?: WebAssembly.Module | null;
+}) {
+  if (mods.swisseph) precompiledSweModule = mods.swisseph;
+  if (mods.vedic) precompiledVedicModule = mods.vedic;
+}
 
 /**
  * Configure origin URL for loading .wasm files in server/edge environments (e.g. /api/mcp).
@@ -106,15 +120,16 @@ export async function initSwissEphemeris(): Promise<any> {
           value: { href: customWasmBaseUrl ? `${customWasmBaseUrl}/` : "https://localhost/" },
           configurable: true,
         });
-      } catch {}
+      } catch { }
     }
 
     const sweModuleImport = await import("./swisseph.js");
     const factory = (sweModuleImport as any).default || sweModuleImport;
 
     let wasmBinary: ArrayBuffer | null = null;
-    const sweWasmUrl =
-      typeof window !== "undefined"
+    const sweWasmUrl = precompiledSweModule
+      ? ""
+      : typeof window !== "undefined"
         ? "/swisseph.wasm"
         : customWasmBaseUrl
           ? `${customWasmBaseUrl}/swisseph.wasm`
@@ -141,7 +156,15 @@ export async function initSwissEphemeris(): Promise<any> {
       },
     };
 
-    if (wasmBinary) {
+    if (precompiledSweModule) {
+      const mod = precompiledSweModule;
+      config.instantiateWasm = (imports: any, successCallback: any) => {
+        WebAssembly.instantiate(mod, imports)
+          .then((instance) => successCallback(instance))
+          .catch((err) => console.error("SwissEphemeris precompiled instantiateWasm failed:", err));
+        return {};
+      };
+    } else if (wasmBinary) {
       config.instantiateWasm = (imports: any, successCallback: any) => {
         WebAssembly.instantiate(wasmBinary!, imports)
           .then((output) => successCallback(output.instance))
@@ -167,7 +190,9 @@ export async function initVedicWasm(): Promise<any> {
   wasmInitPromise = (async () => {
     const wasmModule = await import("../wasm/vedic_wasm.js");
     const initWasm = wasmModule.default;
-    if (typeof window !== "undefined") {
+    if (precompiledVedicModule) {
+      await initWasm(precompiledVedicModule);
+    } else if (typeof window !== "undefined") {
       await initWasm("/vedic_wasm_bg.wasm");
     } else if (customWasmBaseUrl) {
       const res = await fetch(`${customWasmBaseUrl}/vedic_wasm_bg.wasm`, {
