@@ -100,6 +100,15 @@ export async function initSwissEphemeris(): Promise<any> {
   if (swePromise) return swePromise;
 
   swePromise = (async () => {
+    if (typeof window === "undefined" && typeof self !== "undefined" && !(self as any).location) {
+      try {
+        Object.defineProperty(self, "location", {
+          value: { href: customWasmBaseUrl ? `${customWasmBaseUrl}/` : "https://localhost/" },
+          configurable: true,
+        });
+      } catch {}
+    }
+
     const sweModuleImport = await import("./swisseph.js");
     const factory = (sweModuleImport as any).default || sweModuleImport;
 

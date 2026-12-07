@@ -242,6 +242,20 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
     setTimeout(() => setCopiedIndex(null), 2000);
   };
 
+  const openExternalAi = async (providerName: string, targetUrl: string) => {
+    const promptText = buildExternalLlmPrompt(chartData, userQuestion);
+    try {
+      await navigator.clipboard.writeText(promptText);
+      showToast(
+        `Full chart prompt copied! Press Ctrl+V (Cmd+V) to paste in ${providerName}.`,
+        "success",
+      );
+    } catch {
+      showToast(`Opening ${providerName} — use Copy for AI to paste your chart.`, "info");
+    }
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
+  };
+
   const handleExport = () => {
     const header = `Vedic Jyotish — AI Astrologer Consultation\nGenerated: ${new Date().toLocaleString()}\nNative Chart: Ascendant ${ascSign}, Moon in ${moonSign} (${moonNakshatra})\n${"═".repeat(
       60,
@@ -317,58 +331,29 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
               <Copy className="w-3 h-3" />
               <span>Copy for AI</span>
             </button>
-            <a
-              href={`https://chatgpt.com/?q=${encodeURIComponent(buildExternalLlmPrompt(chartData, userQuestion).slice(0, 3500))}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all"
-              title="Open in your own ChatGPT"
-            >
-              <span>ChatGPT</span>
-              <ExternalLink className="w-2.5 h-2.5" />
-            </a>
-            <a
-              href={`https://claude.ai/new?q=${encodeURIComponent(buildExternalLlmPrompt(chartData, userQuestion).slice(0, 3500))}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all"
-              title="Open in your own Claude"
-            >
-              <span>Claude</span>
-              <ExternalLink className="w-2.5 h-2.5" />
-            </a>
             <button
               type="button"
-              onClick={async () => {
-                const promptText = buildExternalLlmPrompt(chartData, userQuestion);
-                try {
-                  await navigator.clipboard.writeText(promptText);
-                  showToast("Chart prompt copied! Paste into Gemini.", "success");
-                } catch {
-                  showToast("Opening Gemini — use Copy for AI to paste your chart.", "info");
-                }
-                window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
-              }}
+              onClick={() => openExternalAi("ChatGPT", "https://chatgpt.com/")}
               className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
-              title="Copy chart prompt and open Google Gemini"
+              title="Copy full chart prompt and open ChatGPT"
             >
-              <span>Gemini</span>
+              <span>ChatGPT</span>
               <ExternalLink className="w-2.5 h-2.5" />
             </button>
             <button
               type="button"
-              onClick={async () => {
-                const promptText = buildExternalLlmPrompt(chartData, userQuestion);
-                try {
-                  await navigator.clipboard.writeText(promptText);
-                  showToast("Chart prompt copied! Paste into Gemini.", "success");
-                } catch {
-                  showToast("Opening Gemini — use Copy for AI to paste your chart.", "info");
-                }
-                window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
-              }}
-              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
-              title="Copy chart prompt and open Google Gemini"
+              onClick={() => openExternalAi("Claude", "https://claude.ai/new")}
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+              title="Copy full chart prompt and open Claude"
+            >
+              <span>Claude</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openExternalAi("Gemini", "https://gemini.google.com/app")}
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+              title="Copy full chart prompt and open Google Gemini"
             >
               <span>Gemini</span>
               <ExternalLink className="w-2.5 h-2.5" />
