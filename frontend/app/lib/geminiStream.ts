@@ -1,6 +1,7 @@
 // Serverless Gemini streaming integration for Next.js Edge / Serverless functions
 // Allows report generation and chat directly via Google's Gemini API without needing a Rust backend.
 import { buildStructuredChartContext } from "./llmExport";
+import { fetchLiveTransitsForChat } from "./astroContextRouter";
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 
@@ -70,8 +71,14 @@ FORMATTING RULES:
 - End the report with this affirmative closing note on its own line: "*This report is crafted using Vedic Jyotish principles and AI-powered. Use these insights as a guiding light on your journey — for deeper personalised guidance, consult a qualified Jyotishi.*"`;
 }
 
-function buildChatRequest(chart: any, question: string, history: ChatMessage[]) {
+function buildChatRequest(
+  chart: any,
+  question: string,
+  history: ChatMessage[],
+  liveTransitsText?: string,
+) {
   const { contextText } = buildStructuredChartContext(chart);
+  const fullContext = liveTransitsText ? `${contextText}\n\n${liveTransitsText}` : contextText;
   const language = chart?.language || "English";
   const todayStr = new Date().toUTCString();
 
@@ -79,33 +86,32 @@ function buildChatRequest(chart: any, question: string, history: ChatMessage[]) 
     role: "user",
     parts: [
       {
-        text: `You are an expert Vedic Astrologer providing analytical, psychological, and cosmic life guidance.
+        text: `You are an expert Parashari & Jaimini Vedic Astrologer providing natural, conversational, and deeply accurate life guidance.
 Today's Current Date/Time (Transit Reference): ${todayStr}
-Analyze the chart.
+You have the native's complete verified birth chart (D1, D9, D10, D2/D3/D4/D7/D12/D16/D20/D24/D30/D60, full Vimshottari Mahadasha/Antardasha from birth + active Pratyantardasha, Graha Drishti, Graha Yuddha, Yogas, Doshas, Jaimini Karakas/Arudha/Upapada, Sade Sati) plus Today's Live Gochar Transits.
+Ground every answer in the exact relevant placements for the user's question (e.g. D10 + 10th/11th + AmK + Dasha/Transits for career; D9 + 7th + Venus/Jupiter + UL/DK + Doshas for marriage; D2/D4 + 2nd/11th for wealth; D24 for education; D7 for children; D30 for health).
 Respond entirely and strictly in the ${language} language.
 
 CRITICAL MANDATE: Under NO circumstances should you suggest any remedies, gemstones, rudraksha, mantras, yantras, rituals, totke, or pujas. In authentic Vedic Jyotish philosophy, the birth chart is an objective karmic diagnostic map. Guide the native purely through psychological awareness, cognitive strengths, emotional patterns, behavioral adjustments, personal accountability, and practical life understanding.
 
 FORMATTING RULES:
-1. Use **Bold** for Planet Names and Key Terms.
-2. Use bullet points for lists.
-3. Keep paragraphs short and crisp.`,
+1. Use **Bold** for Planet Names, Houses, Signs, and Dasha Periods.
+2. Use bullet points for structured insights, while keeping a warm, natural, conversational tone.
+3. Be direct, specific, and concise — cite the exact placements, Dasha dates, and transit houses from the provided data.`,
       },
     ],
   };
 
   const contents: any[] = [];
-  // Initial structured chart context (replaces raw JSON dump)
   contents.push({
     role: "user",
-    parts: [{ text: `Vedic Chart Data:\n${contextText}` }],
+    parts: [{ text: `Complete Vedic Chart & Live Transit Data:\n${fullContext}` }],
   });
   contents.push({
     role: "model",
     parts: [{ text: "Understood." }],
   });
 
-  // History
   if (Array.isArray(history)) {
     for (const msg of history) {
       contents.push({
@@ -115,7 +121,6 @@ FORMATTING RULES:
     }
   }
 
-  // Current question
   contents.push({
     role: "user",
     parts: [{ text: question }],
@@ -286,7 +291,7 @@ async function streamFromGemini(apiKey: string, requestBody: any): Promise<Respo
               }
             }
           }
-        } catch { }
+        } catch {}
       };
 
       try {
@@ -344,7 +349,16 @@ export async function handleChatStream(
   question: string,
   history: ChatMessage[],
   apiKey: string,
+  origin?: string,
 ): Promise<Response> {
-  const requestBody = buildChatRequest(chartData, question, history);
+  let liveTransitsText = "";
+  if (origin) {
+    try {
+      liveTransitsText = await fetchLiveTransitsForChat(chartData, undefined, origin);
+    } catch {
+      liveTransitsText = "";
+    }
+  }
+  const requestBody = buildChatRequest(chartData, question, history, liveTransitsText);
   return streamFromGemini(apiKey, requestBody);
 }

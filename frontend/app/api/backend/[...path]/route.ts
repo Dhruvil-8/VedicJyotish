@@ -2,11 +2,7 @@ import { NextRequest } from "next/server";
 import { handleChatStream, handleReportStream } from "@/app/lib/geminiStream";
 import { getTurnstileSecret, verifyHumanSession } from "@/app/lib/turnstile";
 
-const ALLOWED_GET_PATHS = new Set([
-  "search_city",
-  "health",
-  "api/v1/capabilities",
-]);
+const ALLOWED_GET_PATHS = new Set(["search_city", "health", "api/v1/capabilities"]);
 
 const ALLOWED_POST_PATHS = new Set([
   "calculate_chart",
@@ -18,10 +14,7 @@ const ALLOWED_POST_PATHS = new Set([
   "api/v1/match/compatibility",
 ]);
 
-const AI_PROTECTED_PATHS = new Set([
-  "generate_report",
-  "chat_with_astrologer",
-]);
+const AI_PROTECTED_PATHS = new Set(["generate_report", "chat_with_astrologer"]);
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
 
@@ -74,7 +67,9 @@ function getGeminiApiKey(): string {
     (typeof globalThis !== "undefined" && (globalThis as any).__ENV__?.GOOGLE_API_KEY) ||
     "";
 
-  return String(rawKey || "").replace(/^["']|["']$/g, "").trim();
+  return String(rawKey || "")
+    .replace(/^["']|["']$/g, "")
+    .trim();
 }
 
 /**
@@ -104,7 +99,9 @@ function getServerApiKey(): string {
     (typeof globalThis !== "undefined" && (globalThis as any).__ENV__?.API_SECRET_KEY) ||
     "";
 
-  return String(raw || "").replace(/^["']|["']$/g, "").trim();
+  return String(raw || "")
+    .replace(/^["']|["']$/g, "")
+    .trim();
 }
 
 function isLocalUrl(url: string): boolean {
@@ -133,12 +130,12 @@ function sanitizeError(msg: any): string {
 
 async function proxyRequest(
   req: NextRequest,
-  paramsPromise: Promise<{ path: string[] }>
+  paramsPromise: Promise<{ path: string[] }>,
 ): Promise<Response> {
   try {
     const resolvedParams = await Promise.resolve(paramsPromise);
     const path = resolvedParams?.path;
-    const subpath = Array.isArray(path) ? path.join("/") : (typeof path === "string" ? path : "");
+    const subpath = Array.isArray(path) ? path.join("/") : typeof path === "string" ? path : "";
 
     if (
       !subpath ||
@@ -164,16 +161,13 @@ async function proxyRequest(
       const turnstileSecret = getTurnstileSecret();
       if (turnstileSecret) {
         const cookieVal = req.cookies.get("vj_human")?.value;
-        const ok = cookieVal
-          ? await verifyHumanSession(cookieVal, turnstileSecret)
-          : false;
+        const ok = cookieVal ? await verifyHumanSession(cookieVal, turnstileSecret) : false;
         if (!ok) {
           return new Response(
             JSON.stringify({
-              detail:
-                "Human verification required. Please refresh or complete the security check.",
+              detail: "Human verification required. Please refresh or complete the security check.",
             }),
-            { status: 403, headers: { "content-type": "application/json" } }
+            { status: 403, headers: { "content-type": "application/json" } },
           );
         }
       }
@@ -206,8 +200,7 @@ async function proxyRequest(
 
     // ─── Direct Serverless Gemini AI Handlers ──────────────────────────────
     // If request is for AI report or chat, handle directly via Gemini API
-    const isAiStreaming =
-      subpath === "generate_report" || subpath === "chat_with_astrologer";
+    const isAiStreaming = subpath === "generate_report" || subpath === "chat_with_astrologer";
 
     if (isAiStreaming) {
       const geminiApiKey = getGeminiApiKey();
@@ -222,7 +215,8 @@ async function proxyRequest(
               body.chart_data,
               body.question,
               body.history || [],
-              geminiApiKey
+              geminiApiKey,
+              new URL(req.url).origin,
             );
           }
         } catch (geminiErr: any) {
@@ -239,7 +233,7 @@ async function proxyRequest(
                 "Cache-Control": "no-cache",
                 Connection: "keep-alive",
               },
-            }
+            },
           );
         }
       }
@@ -260,7 +254,7 @@ async function proxyRequest(
               "Cache-Control": "no-cache",
               Connection: "keep-alive",
             },
-          }
+          },
         );
       }
     }
@@ -322,22 +316,16 @@ async function proxyRequest(
       {
         status: 502,
         headers: { "content-type": "application/json" },
-      }
+      },
     );
   }
 }
 
-export async function GET(
-  req: NextRequest,
-  context: { params: Promise<{ path: string[] }> }
-) {
+export async function GET(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   return proxyRequest(req, context.params);
 }
 
-export async function POST(
-  req: NextRequest,
-  context: { params: Promise<{ path: string[] }> }
-) {
+export async function POST(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   return proxyRequest(req, context.params);
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "vedic-jyotish-offline-v1";
+const CACHE_NAME = "vedic-jyotish-offline-v2";
 const PRECACHE_URLS = [
   "/",
   "/panchanga",
@@ -45,10 +45,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API routes (AI chat/report require live network)
+  // Never cache API routes (AI chat/report/turnstile/mcp require live network)
   if (url.pathname.startsWith("/api/")) return;
 
-  // Cache-first for immutable Next static assets and WASM binaries
+  // Cache-first for immutable Next static chunks and WASM binaries
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.endsWith(".wasm") ||
@@ -56,7 +56,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/manifest.json"
   ) {
     event.respondWith(
-      caches.match(request).then((cached) => {
+      caches.match(request, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((res) => {
           if (res && res.ok) {
@@ -70,7 +70,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with cache fallback for pages & RSC payloads
+  // Network-first with cache fallback (ignoring ?_rsc= query params) for pages & RSC payloads
   event.respondWith(
     fetch(request)
       .then((res) => {
@@ -81,7 +81,7 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(() =>
-        caches.match(request).then((cached) => {
+        caches.match(request, { ignoreSearch: true }).then((cached) => {
           if (cached) return cached;
           if (request.mode === "navigate") {
             return caches.match("/");

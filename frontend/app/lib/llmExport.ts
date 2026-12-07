@@ -88,13 +88,13 @@ export function buildStructuredChartContext(chart: any): {
     }
 
     lines.push(`Current Running Period: Maha Dasha: ${currentMaha} | Antar Dasha: ${currentAntar}`);
-    lines.push("", "Full Vimshottari Mahadasha Timeline:");
+    lines.push("", "Full Vimshottari Dasha Timeline from Birth (Mahadashas & Antardashas):");
     s.vimshottari_timeline.forEach((md: any, idx: number) => {
       const marker = idx === activeIdx ? " [ACTIVE]" : "";
       lines.push(`  - ${md.lord}: ${getStart(md)} to ${getEnd(md)}${marker}`);
 
-      // Include all Antardashas for the active (and next) Mahadasha
-      if ((idx === activeIdx || idx === activeIdx + 1) && Array.isArray(md.antardashas)) {
+      // Include all Antardashas for every Mahadasha from birth date
+      if (Array.isArray(md.antardashas)) {
         for (const ad of md.antardashas) {
           const adActive = idx === activeIdx && isRangeActive(ad);
           lines.push(
@@ -146,6 +146,20 @@ export function buildStructuredChartContext(chart: any): {
     }
   }
 
+  // D1 House-by-House Summary
+  if (s.chart_data && typeof s.chart_data === "object") {
+    const houseSummaries: string[] = [];
+    for (let h = 1; h <= 12; h++) {
+      const hd = s.chart_data[`house_${h}`];
+      if (!hd) continue;
+      const pNames = (hd.planets || []).map((p: any) => p?.name).filter(Boolean);
+      houseSummaries.push(`H${h}(${hd.sign}): ${pNames.length ? pNames.join(",") : "Empty"}`);
+    }
+    if (houseSummaries.length > 0) {
+      lines.push("", `D1 Houses: ${houseSummaries.join(" | ")}`);
+    }
+  }
+
   // Navamsa Chart (D9)
   if (s.navamsa_chart && typeof s.navamsa_chart === "object") {
     const navLagna = s.navamsa_chart.house_1?.sign || "?";
@@ -162,25 +176,63 @@ export function buildStructuredChartContext(chart: any): {
     }
   }
 
-  // Key Divisional Charts (D2, D4, D7, D10, D12, D60)
-  if (s.divisional_planets && typeof s.divisional_planets === "object") {
-    const vargaKeys = ["D2", "D4", "D7", "D10", "D12", "D60"];
-    const vargaLines: string[] = [];
-    for (const vk of vargaKeys) {
-      const vData = s.divisional_planets[vk];
-      if (Array.isArray(vData)) {
-        const items = vData
-          .filter((row: any) => row?.name && row?.sign)
-          .map((row: any) => `${row.name}:${row.sign}`);
-        if (items.length > 0) vargaLines.push(`  ${vk}: ${items.join(", ")}`);
-      } else if (vData && typeof vData === "object") {
-        const items = Object.entries(vData).map(([planet, sign]) => `${planet}:${sign}`);
-        if (items.length > 0) vargaLines.push(`  ${vk}: ${items.join(", ")}`);
+  // Key Divisional Charts (Vargas: D2, D3, D4, D7, D10, D12, D16, D20, D24, D30, D60)
+  // Note: Beta modules (Shadbala, Bhava Bala, Chara Dasha, Argala) are intentionally excluded.
+  const vargaKeys = ["D2", "D3", "D4", "D7", "D10", "D12", "D16", "D20", "D24", "D30", "D60"];
+  const vargaLines: string[] = [];
+  for (const vk of vargaKeys) {
+    const chartGrid = s.divisional_charts?.[vk];
+    const vPlanets = s.divisional_planets?.[vk];
+    if (chartGrid && typeof chartGrid === "object" && chartGrid.house_1?.sign) {
+      const lagnaSign = chartGrid.house_1.sign;
+      const occupied: string[] = [];
+      for (let h = 1; h <= 12; h++) {
+        const hd = chartGrid[`house_${h}`];
+        if (!hd) continue;
+        const pList = Array.isArray(hd.planets)
+          ? hd.planets.map((p: any) => (typeof p === "string" ? p : p?.name)).filter(Boolean)
+          : [];
+        if (pList.length > 0) {
+          occupied.push(`H${h}(${hd.sign}):${pList.join(",")}`);
+        }
+      }
+      if (occupied.length > 0) {
+        vargaLines.push(`  ${vk} (Lagna ${lagnaSign}): ${occupied.join(" | ")}`);
+        continue;
       }
     }
-    if (vargaLines.length > 0) {
-      lines.push("", "Key Divisional Charts (Vargas):", ...vargaLines);
+    if (Array.isArray(vPlanets)) {
+      const items = vPlanets
+        .filter((row: any) => row?.name && row?.sign)
+        .map((row: any) => `${row.name}:${row.sign}`);
+      if (items.length > 0) vargaLines.push(`  ${vk}: ${items.join(", ")}`);
+    } else if (vPlanets && typeof vPlanets === "object") {
+      const items = Object.entries(vPlanets).map(([planet, sign]) => `${planet}:${sign}`);
+      if (items.length > 0) vargaLines.push(`  ${vk}: ${items.join(", ")}`);
     }
+  }
+  if (vargaLines.length > 0) {
+    lines.push("", "Key Divisional Charts (Vargas):", ...vargaLines);
+  }
+
+  // Planetary Aspects (Graha Drishti) & Planetary Wars (Graha Yuddha)
+  if (s.aspects?.graha_drishti && typeof s.aspects.graha_drishti === "object") {
+    const drishtiLines = Object.entries<any>(s.aspects.graha_drishti).map(
+      ([planet, d]) =>
+        `  ${planet} -> houses [${(d.aspected_houses || []).join(",")}]${d.aspected_planets?.length ? ` & planets [${d.aspected_planets.join(",")}]` : ""}`,
+    );
+    if (drishtiLines.length > 0) {
+      lines.push("", "Planetary Aspects (Graha Drishti):", ...drishtiLines);
+    }
+  }
+
+  if (Array.isArray(s.graha_yuddha) && s.graha_yuddha.length > 0) {
+    lines.push(
+      "",
+      `Planetary Wars (Graha Yuddha): ${s.graha_yuddha
+        .map((g: any) => `${g.planet_1} vs ${g.planet_2} (Winner: ${g.winner})`)
+        .join(", ")}`,
+    );
   }
 
   // Yogas
@@ -224,19 +276,30 @@ export function buildStructuredChartContext(chart: any): {
     }
   }
 
-  // Full Jaimini
+  // Full Jaimini (excluding Beta Chara Dasha / Argala)
   if (s.jaimini && typeof s.jaimini === "object") {
-    const ak = s.jaimini.chara_karakas?.AK?.planet || s.jaimini.atmakaraka;
-    const amk = s.jaimini.chara_karakas?.AmK?.planet;
+    const ck = s.jaimini.chara_karakas || {};
+    const ak = ck.AK?.planet || s.jaimini.atmakaraka;
+    const amk = ck.AmK?.planet;
+    const bk = ck.BK?.planet;
+    const mk = ck.MK?.planet;
+    const pk = ck.PK?.planet;
+    const gk = ck.GK?.planet;
+    const dk = ck.DK?.planet;
     const al = s.jaimini.arudha_lagna?.sign;
     const ul = s.jaimini.upapada_lagna?.sign;
     const kl = s.jaimini.karakamsha_lagna?.sign;
     const jParts = [
-      ak ? `Atmakaraka: ${ak}` : "",
-      amk ? `Amatyakaraka: ${amk}` : "",
-      al ? `Arudha Lagna: ${al}` : "",
-      ul ? `Upapada Lagna: ${ul}` : "",
-      kl ? `Karakamsha Lagna: ${kl}` : "",
+      ak ? `Atmakaraka(AK): ${ak}` : "",
+      amk ? `Amatyakaraka(AmK): ${amk}` : "",
+      bk ? `Bhratrukaraka(BK): ${bk}` : "",
+      mk ? `Matrukaraka(MK): ${mk}` : "",
+      pk ? `Putrakaraka(PK): ${pk}` : "",
+      gk ? `Gnatikaraka(GK): ${gk}` : "",
+      dk ? `Darakaraka(DK): ${dk}` : "",
+      al ? `Arudha Lagna(AL): ${al}` : "",
+      ul ? `Upapada Lagna(UL): ${ul}` : "",
+      kl ? `Karakamsha Lagna(KL): ${kl}` : "",
     ].filter(Boolean);
     if (jParts.length > 0) {
       lines.push("", `Jaimini Indicators: ${jParts.join(" | ")}`);

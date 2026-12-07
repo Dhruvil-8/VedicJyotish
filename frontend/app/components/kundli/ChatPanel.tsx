@@ -7,7 +7,6 @@ import {
   Send,
   Copy,
   Check,
-  RotateCcw,
   Sparkles,
   Mic,
   MicOff,
@@ -70,6 +69,7 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
   const [chatHistory, setChatHistory] = useState<any[]>([]);
   const [userQuestion, setUserQuestion] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatStatus, setChatStatus] = useState<string>("");
   const [isListening, setIsListening] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -156,6 +156,13 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
   const sendQuestion = async (questionText: string) => {
     const trimmed = questionText.trim();
     if (!trimmed || chatLimitReached || chatLoading) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      showToast(
+        "You are offline. Built-in Rishi AI needs internet — use Copy for AI instead.",
+        "info",
+      );
+      return;
+    }
 
     const newMsg = { role: "user", text: trimmed };
     const updatedHistory = [...chatHistory, newMsg];
@@ -167,13 +174,14 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
       textareaRef.current.style.height = "auto";
     }
     setChatLoading(true);
+    setChatStatus("");
 
     const streamingMsg = { role: "model", text: "" };
     const historyWithPlaceholder = [...updatedHistory, streamingMsg];
     setChatHistory(historyWithPlaceholder);
 
+    let accumulated = "";
     try {
-      let accumulated = "";
       await chatWithAstrologerStream(
         {
           chart_data: { ...chartData, language: selectedLanguage },
@@ -182,28 +190,47 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
         },
         (chunk) => {
           accumulated += chunk;
+          setChatStatus("");
           setChatHistory([...updatedHistory, { role: "model", text: accumulated }]);
         },
-        () => setChatLoading(false),
-        (err) => {
-          setChatHistory([
-            ...updatedHistory,
-            {
-              role: "model",
-              text: err || "Error connecting to the celestial spheres.",
-            },
-          ]);
+        () => {
+          setChatStatus("");
           setChatLoading(false);
         },
+        (err) => {
+          setChatStatus("");
+          if (!accumulated) {
+            setChatHistory(chatHistory);
+            setUserQuestion(trimmed);
+            showToast(err || "Could not reach Rishi AI. Please try again.", "error");
+          } else {
+            setChatHistory([
+              ...updatedHistory,
+              {
+                role: "model",
+                text: `${accumulated}\n\n*${err || "Stream interrupted."}*`,
+              },
+            ]);
+          }
+          setChatLoading(false);
+        },
+        (status) => setChatStatus(status),
       );
     } catch (e: any) {
-      setChatHistory([
-        ...updatedHistory,
-        {
-          role: "model",
-          text: e?.message || "Error connecting to the celestial spheres. Please try again.",
-        },
-      ]);
+      setChatStatus("");
+      if (!accumulated) {
+        setChatHistory(chatHistory);
+        setUserQuestion(trimmed);
+        showToast(e?.message || "Could not reach Rishi AI. Please try again.", "error");
+      } else {
+        setChatHistory([
+          ...updatedHistory,
+          {
+            role: "model",
+            text: e?.message || "Error connecting to the celestial spheres. Please try again.",
+          },
+        ]);
+      }
       setChatLoading(false);
     }
   };
@@ -213,16 +240,6 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
     setCopiedIndex(index);
     showToast("Copied to clipboard!", "success");
     setTimeout(() => setCopiedIndex(null), 2000);
-  };
-
-  const handleResetChat = () => {
-    if (chatHistory.length === 0) return;
-    setChatHistory([]);
-    setUserQuestion("");
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-    }
-    showToast("Conversation cleared", "info");
   };
 
   const handleExport = () => {
@@ -338,24 +355,24 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
               <span>Gemini</span>
               <ExternalLink className="w-2.5 h-2.5" />
             </button>
-						<button
-							type="button"
-							onClick={async () => {
-								const promptText = buildExternalLlmPrompt(chartData, userQuestion);
-								try {
-									await navigator.clipboard.writeText(promptText);
-									showToast("Chart prompt copied! Paste into Gemini.", "success");
-								} catch {
-									showToast("Opening Gemini — use Copy for AI to paste your chart.", "info");
-								}
-								window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
-							}}
-							className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
-							title="Copy chart prompt and open Google Gemini"
-						>
-							<span>Gemini</span>
-							<ExternalLink className="w-2.5 h-2.5" />
-						</button>
+            <button
+              type="button"
+              onClick={async () => {
+                const promptText = buildExternalLlmPrompt(chartData, userQuestion);
+                try {
+                  await navigator.clipboard.writeText(promptText);
+                  showToast("Chart prompt copied! Paste into Gemini.", "success");
+                } catch {
+                  showToast("Opening Gemini — use Copy for AI to paste your chart.", "info");
+                }
+                window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
+              }}
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading text-muted-foreground border border-border/40 rounded-lg hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+              title="Copy chart prompt and open Google Gemini"
+            >
+              <span>Gemini</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </button>
 
             <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full bg-muted/40 border border-border/40 text-[11px] font-heading text-muted-foreground">
               <span className="font-bold text-primary">{userQuestionCount}</span>
@@ -365,26 +382,15 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
             </div>
 
             {chatHistory.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleResetChat}
-                  className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-heading text-muted-foreground border border-border/40 rounded-lg hover:bg-primary/10 hover:text-primary transition-all cursor-pointer"
-                  title="Clear Conversation"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Reset</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExport}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-heading text-primary border border-primary/30 rounded-lg hover:bg-primary/10 transition-all cursor-pointer"
-                  title="Export Transcript"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Export</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={handleExport}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-heading text-primary border border-primary/30 rounded-lg hover:bg-primary/10 transition-all cursor-pointer"
+                title="Export Transcript"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Export</span>
+              </button>
             )}
           </div>
         </div>
@@ -515,7 +521,7 @@ export default function ChatPanel({ chartData, selectedLanguage }: ChatPanelProp
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" />
               </div>
               <span className="italic font-serif text-muted-foreground">
-                Analyzing planetary alignments and dasha coordinates...
+                {chatStatus || "Analyzing planetary alignments and dasha coordinates..."}
               </span>
             </motion.div>
           )}

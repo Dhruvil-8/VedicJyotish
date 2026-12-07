@@ -147,6 +147,7 @@ async function readSSEStream(
   onChunk: (text: string) => void,
   onDone?: () => void,
   onError?: (msg: string) => void,
+  onStatus?: (status: string) => void,
 ) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("No response body");
@@ -167,7 +168,9 @@ async function readSSEStream(
     if (!dataPayload) return;
     try {
       const payload = JSON.parse(dataPayload);
-      if (payload.text) {
+      if (payload.status) {
+        onStatus?.(payload.status);
+      } else if (payload.text) {
         onChunk(payload.text);
       } else if (payload.done) {
         onDone?.();
@@ -231,6 +234,7 @@ export const chatWithAstrologerStream = async (
   onChunk: (text: string) => void,
   onDone?: () => void,
   onError?: (msg: string) => void,
+  onStatus?: (status: string) => void,
 ) => {
   const aiPayload = {
     ...payload,
@@ -254,7 +258,7 @@ export const chatWithAstrologerStream = async (
     onError?.(errorDetail);
     throw new Error(errorDetail);
   }
-  await readSSEStream(res, onChunk, onDone, onError);
+  await readSSEStream(res, onChunk, onDone, onError, onStatus);
 };
 
 export const calculateCompatibility = async (payload: any) => {
