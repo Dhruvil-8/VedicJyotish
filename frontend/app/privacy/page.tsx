@@ -228,10 +228,10 @@ export default function PrivacyPolicyPage() {
               />
 
               <ThirdParty
-                name="External AI Apps &amp; MCP Bridge (Optional, User-Initiated)"
-                role="Optional 'Copy for AI' prompt export (ChatGPT, Claude, Gemini) and Model Context Protocol (/api/mcp) tool endpoint."
-                data="When you choose to copy/paste a chart prompt or connect your own AI assistant via /api/mcp, your chosen third-party AI provider processes the chart details under its own privacy policy."
-                policy="https://modelcontextprotocol.io/"
+                name="External AI Apps (Optional, User-Initiated)"
+                role="Optional 'Copy for AI' prompt export for ChatGPT, Claude, and Gemini."
+                data="When you choose to copy/paste a sanitized chart prompt into your own external AI assistant, that third-party AI provider processes the chart details under its own privacy policy."
+                policy="https://openai.com/policies/privacy-policy"
                 risk="Medium"
               />
 

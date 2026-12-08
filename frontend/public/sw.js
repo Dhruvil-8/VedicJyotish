@@ -45,7 +45,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API routes (AI chat/report/turnstile/mcp require live network)
+  // Never cache API routes (AI chat/report/turnstile require live network)
   if (url.pathname.startsWith("/api/")) return;
 
   // Cache-first for immutable Next static chunks and WASM binaries

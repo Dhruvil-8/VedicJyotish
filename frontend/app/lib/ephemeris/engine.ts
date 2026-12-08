@@ -24,7 +24,7 @@ export function setPrecompiledWasmModules(mods: {
 }
 
 /**
- * Configure origin URL for loading .wasm files in server/edge environments (e.g. /api/mcp).
+ * Configure origin URL for loading .wasm files in server/edge environments.
  */
 export function setWasmBaseUrl(origin: string) {
   const clean = origin.replace(/\/+$/, "");
@@ -120,7 +120,7 @@ export async function initSwissEphemeris(): Promise<any> {
           value: { href: customWasmBaseUrl ? `${customWasmBaseUrl}/` : "https://localhost/" },
           configurable: true,
         });
-      } catch { }
+      } catch {}
     }
 
     const sweModuleImport = await import("./swisseph.js");
