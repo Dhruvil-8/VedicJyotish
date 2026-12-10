@@ -1,0 +1,6 @@
+# Pinned SHA-256 hashes for committed WASM binaries + SwissEph glue.
+# Verify with: bun scripts/verify-wasm-hashes.mjs   (see WASM_PROVENANCE.md)
+dcd514a2a39a5d24309fe1b81d09c6ff66cd40b883e24bc7cbb765dcbf95e869  public/swisseph.wasm
+f014c7649210e0e4028a77197ebf0a51ccbffe839dc7f6aae99e9045d32c355e  public/vedic_wasm_bg.wasm
+f014c7649210e0e4028a77197ebf0a51ccbffe839dc7f6aae99e9045d32c355e  app/lib/wasm/vedic_wasm_bg.wasm
+58b3e641da672871c95cbc8756cdbc24f797cb3106b94c60c812c53f56434151  app/lib/ephemeris/swisseph.js

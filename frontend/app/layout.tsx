@@ -1,11 +1,28 @@
 // Vedic Jyotish — Ancient Wisdom, AI Insight (Secure Web & Mobile Architecture)
 import type { Metadata, Viewport } from "next";
+import { Cinzel, Libre_Baskerville } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "./hooks/useToast";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
 import TurnstileWidget from "./components/TurnstileWidget";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vedicjyotish.pages.dev";
+
+// Self-hosted fonts (no third-party font request / IP leak at runtime).
+// Variables go on <html> so the @theme --font-* aliases in globals.css resolve.
+const cinzel = Cinzel({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-cinzel",
+  display: "swap",
+});
+const libreBaskerville = Libre_Baskerville({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-libre",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -82,8 +99,6 @@ export const viewport: Viewport = {
   themeColor: "#d4a017",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -92,15 +107,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="en" className={`${cinzel.variable} ${libreBaskerville.variable}`}>
       <body className="antialiased">
         <ServiceWorkerRegister />
         <TurnstileWidget />

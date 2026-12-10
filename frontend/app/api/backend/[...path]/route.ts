@@ -2,6 +2,14 @@ import { NextRequest } from "next/server";
 import { handleChatStream, handleReportStream } from "@/app/lib/geminiStream";
 import { getTurnstileSecret, verifyHumanSession } from "@/app/lib/turnstile";
 import { setPrecompiledWasmModules } from "@/app/lib/ephemeris/engine";
+import {
+  aiGlobalLimiter,
+  aiIpLimiter,
+  clientIp,
+  generalIpLimiter,
+  isLocalHostname,
+  searchIpLimiter,
+} from "@/app/lib/rateLimit";
 // @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
 import sweWasmModule from "../../../../public/swisseph.wasm?module";
 // @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
@@ -133,6 +141,46 @@ function sanitizeError(msg: any): string {
     .replace(/(?:key|apiKey|api_key|token)[=:][\s]*["']?[^&\s"'\\}]+/gi, "key=[REDACTED]");
 }
 
+const MAX_QUESTION_CHARS = 5000;
+const MAX_HISTORY_MESSAGES = 20;
+const MAX_HISTORY_MESSAGE_CHARS = 5000;
+const MAX_HISTORY_TOTAL_CHARS = 30_000;
+
+/** Server-side mirror of the Rust backend caps (main.rs chat handler). */
+function validateAiPayload(subpath: string, body: any): void {
+  if (subpath === "chat_with_astrologer") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new Error("Invalid chat payload.");
+    }
+    const question = typeof body.question === "string" ? body.question : "";
+    if (!question.trim() || question.length > MAX_QUESTION_CHARS) {
+      throw new Error(`Question must be between 1 and ${MAX_QUESTION_CHARS} characters.`);
+    }
+    const history = Array.isArray(body.history) ? body.history : [];
+    if (history.length > MAX_HISTORY_MESSAGES) {
+      throw new Error("Conversation history is too long. Please start a new consultation.");
+    }
+    let totalChars = 0;
+    for (const msg of history) {
+      const text = typeof msg?.text === "string" ? msg.text : "";
+      if (text.length > MAX_HISTORY_MESSAGE_CHARS) {
+        throw new Error("Each history message must be at most 5000 characters.");
+      }
+      totalChars += text.length;
+      if (totalChars > MAX_HISTORY_TOTAL_CHARS) {
+        throw new Error("Total conversation history exceeds 30000 characters.");
+      }
+    }
+    if (!body.chart_data || typeof body.chart_data !== "object" || Array.isArray(body.chart_data)) {
+      throw new Error("Invalid chart data.");
+    }
+  } else if (subpath === "generate_report") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new Error("Invalid chart data.");
+    }
+  }
+}
+
 async function proxyRequest(
   req: NextRequest,
   paramsPromise: Promise<{ path: string[] }>,
@@ -162,10 +210,53 @@ async function proxyRequest(
       });
     }
 
+    // Rate limiting (mirrors Rust per-IP + global AI buckets). Runs before
+    // body parsing/Gemini so abusive clients are rejected cheaply.
+    const ip = clientIp(req.headers);
+    if (
+      req.method === "GET" &&
+      (subpath === "search_city" || subpath === "api/v1/capabilities") &&
+      !searchIpLimiter.consume(ip)
+    ) {
+      return new Response(
+        JSON.stringify({ detail: "Rate limit exceeded. Please slow down and try again." }),
+        { status: 429, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (req.method === "POST") {
+      if (AI_PROTECTED_PATHS.has(subpath)) {
+        if (!aiIpLimiter.consume(ip) || !aiGlobalLimiter.consume(ip)) {
+          return new Response(
+            JSON.stringify({
+              detail: "AI request limit reached (max 5/minute). Please wait a moment and try again.",
+            }),
+            { status: 429, headers: { "content-type": "application/json" } },
+          );
+        }
+      } else if (!generalIpLimiter.consume(ip)) {
+        return new Response(
+          JSON.stringify({ detail: "Rate limit exceeded. Please slow down and try again." }),
+          { status: 429, headers: { "content-type": "application/json" } },
+        );
+      }
+    }
+
     if (AI_PROTECTED_PATHS.has(subpath)) {
       const turnstileSecret = getTurnstileSecret();
+      // Fail closed on deployed (non-localhost) hosts: never expose the
+      // server-side Gemini key behind an open proxy if Turnstile is removed.
+      if (!turnstileSecret && !isLocalHostname(new URL(req.url).hostname)) {
+        return new Response(
+          JSON.stringify({
+            detail:
+              "Human verification is not configured on this deployment. Please try again later.",
+          }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        );
+      }
       if (turnstileSecret) {
-        const cookieVal = req.cookies.get("vj_human")?.value;
+        const cookieVal =
+          req.cookies.get("__Host-vj_human")?.value ?? req.cookies.get("vj_human")?.value;
         const ok = cookieVal ? await verifyHumanSession(cookieVal, turnstileSecret) : false;
         if (!ok) {
           return new Response(
@@ -213,6 +304,7 @@ async function proxyRequest(
       if (geminiApiKey) {
         try {
           const body = parsedBody || {};
+          validateAiPayload(subpath, body);
           if (subpath === "generate_report") {
             return await handleReportStream(body, geminiApiKey);
           } else if (subpath === "chat_with_astrologer") {

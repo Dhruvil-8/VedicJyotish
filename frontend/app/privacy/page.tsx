@@ -282,17 +282,21 @@ export default function PrivacyPolicyPage() {
           <Section title="5. Data Retention & Storage">
             <p>
               <strong className="text-foreground">We do not operate a user database.</strong> We
-              have no accounts, no login system, and no persistent storage of personal or
-              astrological data. Specifically:
+              have no accounts and no server-side persistent storage of personal or astrological
+              data. Specifically:
             </p>
             <ul className="list-disc list-outside ml-5 space-y-1 mt-2">
               <li>
-                Your birth details exist only in your browser's memory for the duration of your
-                active session.
+                Your birth details exist in your browser's memory for the duration of your active
+                session. When you close the tab, unsaved session data is discarded.
               </li>
               <li>
-                When you close or refresh the browser tab, all session data is permanently deleted
-                from your browser.
+                <strong className="text-foreground">Exception — saved profiles:</strong> only if
+                you explicitly choose "Save Current Profile", that profile (label, birth date,
+                time, city, and computed chart) is stored in your own browser's local storage on
+                this device, indefinitely, until you delete it or clear this site's browser data.
+                Anyone with access to this device/browser profile can view saved profiles. A
+                small location cache (last searched city) is likewise stored locally.
               </li>
               <li>
                 No birth data, chart data, or report content is written to any database or file on
@@ -321,7 +325,7 @@ export default function PrivacyPolicyPage() {
                 },
                 {
                   right: "Right to Withdraw Consent",
-                  desc: "Stop using the service at any time. No data is retained after your session ends.",
+                  desc: "Stop using the service at any time. Delete saved profiles in the app (or clear site data) to remove local copies; nothing is retained on our servers.",
                 },
                 {
                   right: "Right to Data Portability",

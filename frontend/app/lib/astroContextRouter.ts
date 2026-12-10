@@ -531,8 +531,9 @@ export async function fetchLiveTransitsForChat(
       );
     }
     return lines.join("\n");
-  } catch (err: any) {
-    return `Live transits unavailable (${err?.message || "WASM transit engine error"}). Use Dasha timeline and natal chart.`;
+  } catch {
+    // Keep exception details out of the LLM prompt/context.
+    return "Live transits unavailable. Use Dasha timeline and natal chart.";
   }
 }
 

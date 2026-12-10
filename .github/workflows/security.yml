@@ -1,0 +1,49 @@
+name: Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend audit, typecheck, WASM integrity
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Dependency audit
+        run: bun audit
+      - name: Verify WASM binary hashes
+        run: bun scripts/verify-wasm-hashes.mjs
+      - name: Production build
+        run: bun run build
+
+  rust-core:
+    name: Rust core tests (WASM source)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend_rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test vedic_core (source of the vedic_wasm engine)
+        run: cargo test -p vedic_core
+      # Report-only until the legacy server-crate advisories are triaged;
+      # the deployed web app does not run the Rust API server.
+      - name: Cargo audit (report-only)
+        continue-on-error: true
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit

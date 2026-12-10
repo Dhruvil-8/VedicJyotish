@@ -1,4 +1,4 @@
-const CACHE_NAME = "vedic-jyotish-offline-v2";
+const CACHE_NAME = "vedic-jyotish-offline-v3";
 const PRECACHE_URLS = [
   "/",
   "/panchanga",
@@ -48,13 +48,8 @@ self.addEventListener("fetch", (event) => {
   // Never cache API routes (AI chat/report/turnstile require live network)
   if (url.pathname.startsWith("/api/")) return;
 
-  // Cache-first for immutable Next static chunks and WASM binaries
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.endsWith(".wasm") ||
-    url.pathname === "/logo.png" ||
-    url.pathname === "/manifest.json"
-  ) {
+  // Cache-first only for content-hashed Next static chunks (immutable URLs)
+  if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
       caches.match(request, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
@@ -65,6 +60,40 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         });
+      })
+    );
+    return;
+  }
+
+  // Network-first for WASM binaries (unhashed URLs): a patched engine must
+  // reach existing users immediately, with cache only as offline fallback.
+  if (url.pathname.endsWith(".wasm")) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for logo/manifest (may change under stable URLs)
+  if (url.pathname === "/logo.png" || url.pathname === "/manifest.json") {
+    event.respondWith(
+      caches.match(request, { ignoreSearch: true }).then((cached) => {
+        const network = fetch(request).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+          }
+          return res;
+        });
+        return cached || network;
       })
     );
     return;

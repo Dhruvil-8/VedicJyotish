@@ -27,7 +27,18 @@ export function setPrecompiledWasmModules(mods: {
  * Configure origin URL for loading .wasm files in server/edge environments.
  */
 export function setWasmBaseUrl(origin: string) {
-  const clean = origin.replace(/\/+$/, "");
+  if (!origin) return;
+  let clean = "";
+  try {
+    const url = new URL(origin);
+    const isLocalHost =
+      url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "::1";
+    // Only https origins (http allowed for local development hosts).
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocalHost)) return;
+    clean = url.origin;
+  } catch {
+    return;
+  }
   if (clean && clean !== customWasmBaseUrl) {
     customWasmBaseUrl = clean;
   }
@@ -264,6 +275,10 @@ export function getJulianDayUT(
 
   const jdUT = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
 
+  if (![jdUT, year, month, day, utDecimalHour].every(Number.isFinite)) {
+    throw new Error("Invalid date/time input.");
+  }
+
   return { jdUT, year, month, day, hourUT: utDecimalHour };
 }
 
@@ -457,9 +472,15 @@ function calculateSwissSunriseSunset(
 export async function computeClientChart(data: any): Promise<any> {
   const [swe, wasm] = await Promise.all([initSwissEphemeris(), initVedicWasm()]);
 
+  if (typeof data?.date !== "string" || typeof data?.time !== "string") {
+    throw new Error("Invalid date/time input.");
+  }
   const tz = Number(data.timezone ?? 5.5);
   const lat = Number(data.lat);
   const lon = Number(data.lon);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error("Invalid latitude.");
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error("Invalid longitude.");
+  if (!Number.isFinite(tz) || tz < -24 || tz > 24) throw new Error("Invalid timezone offset.");
 
   const { jdUT, year, month, day } = getJulianDayUT(data.date, data.time, tz);
 
@@ -477,8 +498,16 @@ export async function computeClientChart(data: any): Promise<any> {
   // Calculate Planetary Coordinates buffer (also used to read SE_ECL_NUT nutation)
   const xxPtr = swe._malloc(6 * 8);
   const serrPtr = swe._malloc(256);
+  let cuspsPtr: number | null = null;
+  let ascmcPtr: number | null = null;
+  let cuspsSidereal: number[] = [];
+  let rawPlanets: Array<{ name: string; longitude: number; speed: number }> = [];
+  let currentSaturnLon = 0.0;
+  let ascSidereal = 0.0;
 
   let nutLon = 0.0;
+
+  try {
   if (isSidereal) {
     swe.ccall(
       "swe_calc_ut_wrap",
@@ -491,8 +520,8 @@ export async function computeClientChart(data: any): Promise<any> {
 
   // Calculate Houses & Ascendant matching backend_rust::swiss::house_system_to_hsys
   const houseSysCode = houseSystemToHsys(data.profile?.house_system);
-  const cuspsPtr = swe._malloc(13 * 8);
-  const ascmcPtr = swe._malloc(10 * 8);
+  cuspsPtr = swe._malloc(13 * 8);
+  ascmcPtr = swe._malloc(10 * 8);
 
   swe.ccall(
     "swe_houses_wrap",
@@ -501,23 +530,20 @@ export async function computeClientChart(data: any): Promise<any> {
     [jdUT, lat, lon, houseSysCode, cuspsPtr, ascmcPtr],
   );
 
-  const ascTropical = swe.getValue(ascmcPtr, "double");
-  const ascSidereal = isSidereal
+  const ascTropical = swe.getValue(ascmcPtr!, "double");
+  ascSidereal = isSidereal
     ? (((ascTropical - nutLon - ayanamsa) % 360) + 360) % 360
     : ((ascTropical % 360) + 360) % 360;
 
-  const cuspsSidereal: number[] = [];
+  cuspsSidereal = [];
   for (let i = 1; i <= 12; i++) {
-    const cuspTropical = swe.getValue(cuspsPtr + i * 8, "double");
+    const cuspTropical = swe.getValue(cuspsPtr! + i * 8, "double");
     cuspsSidereal.push(
       isSidereal
         ? (((cuspTropical - nutLon - ayanamsa) % 360) + 360) % 360
         : ((cuspTropical % 360) + 360) % 360,
     );
   }
-
-  swe._free(cuspsPtr);
-  swe._free(ascmcPtr);
 
   const useTrueNode = (data.profile?.node_type || "mean").trim().toLowerCase() === "true";
   const planetsToCalc = [
@@ -531,9 +557,7 @@ export async function computeClientChart(data: any): Promise<any> {
     { name: "Rahu", id: useTrueNode ? SE_TRUE_NODE : SE_MEAN_NODE },
   ];
 
-  const rawPlanets: Array<{ name: string; longitude: number; speed: number }> = [];
   let sunLon = 0;
-  let moonLon = 0;
 
   for (const p of planetsToCalc) {
     swe.ccall(
@@ -546,7 +570,6 @@ export async function computeClientChart(data: any): Promise<any> {
     const speed = swe.getValue(xxPtr + 24, "double");
 
     if (p.name === "Sun") sunLon = lonVal;
-    if (p.name === "Moon") moonLon = lonVal;
 
     rawPlanets.push({
       name: p.name,
@@ -569,10 +592,13 @@ export async function computeClientChart(data: any): Promise<any> {
     ["number", "number", "number", "number", "number"],
     [nowJd, SE_SATURN, planetFlags, xxPtr, serrPtr],
   );
-  const currentSaturnLon = swe.getValue(xxPtr, "double");
-
-  swe._free(xxPtr);
-  swe._free(serrPtr);
+  currentSaturnLon = swe.getValue(xxPtr, "double");
+  } finally {
+    if (cuspsPtr !== null) swe._free(cuspsPtr);
+    if (ascmcPtr !== null) swe._free(ascmcPtr);
+    swe._free(xxPtr);
+    swe._free(serrPtr);
+  }
 
   // Exact Swiss Ephemeris Sunrise & Sunset (matching swe_rise_trans)
   const { sunriseJd, sunsetJd, nextSunriseJd } = calculateSwissSunriseSunset(
@@ -790,25 +816,28 @@ function getSunMoonSidereal(swe: any, jdUT: number): { sun: number; moon: number
   const xxPtr = swe._malloc(6 * 8);
   const serrPtr = swe._malloc(256);
 
-  swe.ccall(
-    "swe_calc_ut_wrap",
-    "number",
-    ["number", "number", "number", "number", "number"],
-    [jdUT, SE_SUN, CALC_FLAGS, xxPtr, serrPtr],
-  );
-  const sun = ((swe.getValue(xxPtr, "double") % 360) + 360) % 360;
+  try {
+    swe.ccall(
+      "swe_calc_ut_wrap",
+      "number",
+      ["number", "number", "number", "number", "number"],
+      [jdUT, SE_SUN, CALC_FLAGS, xxPtr, serrPtr],
+    );
+    const sun = ((swe.getValue(xxPtr, "double") % 360) + 360) % 360;
 
-  swe.ccall(
-    "swe_calc_ut_wrap",
-    "number",
-    ["number", "number", "number", "number", "number"],
-    [jdUT, SE_MOON, CALC_FLAGS, xxPtr, serrPtr],
-  );
-  const moon = ((swe.getValue(xxPtr, "double") % 360) + 360) % 360;
+    swe.ccall(
+      "swe_calc_ut_wrap",
+      "number",
+      ["number", "number", "number", "number", "number"],
+      [jdUT, SE_MOON, CALC_FLAGS, xxPtr, serrPtr],
+    );
+    const moon = ((swe.getValue(xxPtr, "double") % 360) + 360) % 360;
 
-  swe._free(xxPtr);
-  swe._free(serrPtr);
-  return { sun, moon };
+    return { sun, moon };
+  } finally {
+    swe._free(xxPtr);
+    swe._free(serrPtr);
+  }
 }
 
 function findExactNewMoon(swe: any, jd: number, opt: number): number {
@@ -1089,6 +1118,11 @@ export async function computeClientCalendar(payload: {
   const lat = Number(payload.lat);
   const lon = Number(payload.lon);
   const tz = Number(payload.timezone ?? 5.5);
+  if (!Number.isInteger(year) || year < 1 || year > 9999) throw new Error("Invalid year.");
+  if (!Number.isInteger(month) || month < 1 || month > 12) throw new Error("Invalid month.");
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error("Invalid latitude.");
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error("Invalid longitude.");
+  if (!Number.isFinite(tz) || tz < -24 || tz > 24) throw new Error("Invalid timezone offset.");
   const tradition = (payload.tradition || "gujarat").toLowerCase();
   const isLunarView = (payload.view_mode || "lunar").toLowerCase() === "lunar";
   const isAdhikTarget = payload.is_adhik ?? payload.masa_type === "adhik";

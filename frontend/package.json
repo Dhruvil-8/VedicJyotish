@@ -30,6 +30,9 @@
     "tailwindcss": "^4",
     "typescript": "^5"
   },
+  "overrides": {
+    "postcss": "^8.5.34"
+  },
   "browserslist": [
     "last 2 Chrome versions",
     "last 2 Firefox versions",

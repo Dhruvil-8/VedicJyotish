@@ -10,9 +10,18 @@ interface ChatMessage {
   text: string;
 }
 
+/** Language is interpolated into the prompt; keep it a short plain label. */
+function safeLanguage(chart: any): string {
+  const raw = String(chart?.language || "English")
+    .replace(/[^\p{L}\s'-]/gu, "")
+    .trim()
+    .slice(0, 50);
+  return raw || "English";
+}
+
 function buildReportPrompt(chart: any): string {
   const { contextText, currentMaha, currentAntar } = buildStructuredChartContext(chart);
-  const language = chart?.language || "English";
+  const language = safeLanguage(chart);
   const chartContext = `COMPLETE BIRTH CHART ANALYSIS DATA:\n${contextText}`;
 
   return `You are an AI-powered Vedic Astrology analysis engine. Analyze this birth chart data and create a deeply comprehensive, insightful, and well-structured 3-page report referencing EVERY piece of verified astronomical and astrological data provided. The report must provide actionable psychological, professional, and spiritual insights rather than generic textbook explanations. Write the entire report and all sections strictly in the ${language} language.
@@ -79,7 +88,7 @@ function buildChatRequest(
 ) {
   const { contextText } = buildStructuredChartContext(chart);
   const fullContext = liveTransitsText ? `${contextText}\n\n${liveTransitsText}` : contextText;
-  const language = chart?.language || "English";
+  const language = safeLanguage(chart);
   const todayStr = new Date().toUTCString();
 
   const systemInstruction = {
@@ -112,23 +121,25 @@ FORMATTING RULES:
     parts: [{ text: "Understood." }],
   });
 
+  // Defense in depth (route.ts validates first): cap history token amplification.
   if (Array.isArray(history)) {
-    for (const msg of history) {
+    for (const msg of history.slice(-20)) {
       contents.push({
         role: msg.role === "user" ? "user" : "model",
-        parts: [{ text: msg.text }],
+        parts: [{ text: String(msg.text || "").slice(0, 5000) }],
       });
     }
   }
 
   contents.push({
     role: "user",
-    parts: [{ text: question }],
+    parts: [{ text: String(question || "").slice(0, 5000) }],
   });
 
   return {
     contents,
     system_instruction: systemInstruction,
+    generationConfig: { maxOutputTokens: 2048 },
   };
 }
 
@@ -337,9 +348,13 @@ async function streamFromGemini(apiKey: string, requestBody: any): Promise<Respo
 }
 
 export async function handleReportStream(chartData: any, apiKey: string): Promise<Response> {
+  if (!chartData || typeof chartData !== "object" || Array.isArray(chartData)) {
+    throw new Error("Invalid chart data.");
+  }
   const prompt = buildReportPrompt(chartData);
   const requestBody = {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { maxOutputTokens: 4096 },
   };
   return streamFromGemini(apiKey, requestBody);
 }
@@ -351,6 +366,15 @@ export async function handleChatStream(
   apiKey: string,
   origin?: string,
 ): Promise<Response> {
+  if (!chartData || typeof chartData !== "object" || Array.isArray(chartData)) {
+    throw new Error("Invalid chart data.");
+  }
+  if (!String(question || "").trim() || String(question).length > 5000) {
+    throw new Error("Question must be between 1 and 5000 characters.");
+  }
+  if (Array.isArray(history) && history.length > 20) {
+    throw new Error("Conversation history is too long. Please start a new consultation.");
+  }
   let liveTransitsText = "";
   if (origin) {
     try {

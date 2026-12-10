@@ -24,9 +24,11 @@ export function getTurnstileSiteKey(): string {
 }
 
 async function importHmacKey(secret: string): Promise<CryptoKey> {
+  // Domain separation: never use the raw Turnstile secret as the cookie
+  // signing key directly, so the two purposes cannot be confused.
   return crypto.subtle.importKey(
     "raw",
-    encoder.encode(secret),
+    encoder.encode(`vj-human-session-v1:${secret}`),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign", "verify"],

@@ -1,0 +1,4 @@
+Contact: https://github.com/Dhruvil-8/VedicJyotish/issues
+Expires: 2027-12-10T00:00:00Z
+Canonical: https://vedicjyotish.pages.dev/.well-known/security.txt
+Preferred-Languages: en

@@ -5,21 +5,37 @@ import {
   signHumanSession,
   verifyTurnstileToken,
 } from "@/app/lib/turnstile";
+import { clientIp, isLocalHostname, turnstileIpLimiter } from "@/app/lib/rateLimit";
 
 export const runtime = "edge";
 
 export async function GET(): Promise<Response> {
   const secret = getTurnstileSecret();
   const siteKey = getTurnstileSiteKey();
-  return Response.json({
-    enabled: Boolean(secret),
-    siteKey,
-  });
+  return Response.json(
+    {
+      enabled: Boolean(secret),
+      siteKey,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
+  if (!turnstileIpLimiter.consume(clientIp(req.headers))) {
+    return Response.json({ detail: "Rate limit exceeded. Please try again shortly." }, { status: 429 });
+  }
+
   const secret = getTurnstileSecret();
   if (!secret) {
+    // Fail closed on deployed hosts so a missing secret never silently
+    // disables bot protection in production/preview.
+    if (!isLocalHostname(new URL(req.url).hostname)) {
+      return Response.json(
+        { verified: false, detail: "Human verification is not configured on this deployment." },
+        { status: 503 },
+      );
+    }
     return Response.json({ verified: true, mode: "disabled" });
   }
 
@@ -42,9 +58,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const signed = await signHumanSession(secret, 7200);
+  const signed = await signHumanSession(secret, 3600);
   const isHttps = new URL(req.url).protocol === "https:";
-  const cookieParts = [`vj_human=${signed}`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=7200"];
+  // __Host- prefix (requires Secure + Path=/ + no Domain) prevents subdomain
+  // cookie injection; plain name only for local http development.
+  const cookieName = isHttps ? "__Host-vj_human" : "vj_human";
+  const cookieParts = [`${cookieName}=${signed}`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=3600"];
   if (isHttps) cookieParts.push("Secure");
 
   return new Response(JSON.stringify({ verified: true }), {

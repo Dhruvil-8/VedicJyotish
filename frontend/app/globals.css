@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Libre Baskerville", serif;
-  --font-heading: "Cinzel", serif;
+  --font-serif: var(--font-libre), "Libre Baskerville", Georgia, serif;
+  --font-heading: var(--font-cinzel), "Cinzel", serif;
 
   /* --- Vedic Color System (oklch for precision) --- */
   --color-background: oklch(0.93 0.012 80);

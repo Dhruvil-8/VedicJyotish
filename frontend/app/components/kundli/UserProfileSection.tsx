@@ -725,7 +725,8 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
         </div>
 
         {/* Save Current Profile CTA */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-2">
           {isSavingProfile ? (
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <input
@@ -763,6 +764,13 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               <Plus className="w-3.5 h-3.5" />
               <span>Save Current Profile</span>
             </button>
+          )}
+          </div>
+          {isSavingProfile && (
+            <span className="text-[11px] text-muted-foreground">
+              Stored only in this browser on this device. Anyone using this device/browser profile
+              can view it — remove it anytime via the trash icon on the profile chip.
+            </span>
           )}
         </div>
       </div>
