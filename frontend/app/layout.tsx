@@ -1,6 +1,6 @@
 // Vedic Jyotish — Ancient Wisdom, AI Insight (Secure Web & Mobile Architecture)
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Libre_Baskerville } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ToastProvider } from "./hooks/useToast";
 import { ServiceWorkerRegister } from "./components/ServiceWorkerRegister";
@@ -8,18 +8,20 @@ import TurnstileWidget from "./components/TurnstileWidget";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vedicjyotish.pages.dev";
 
-// Self-hosted fonts (no third-party font request / IP leak at runtime).
-// Variables go on <html> so the @theme --font-* aliases in globals.css resolve.
-const cinzel = Cinzel({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Self-hosted font files in ./fonts (latin subsets, variable weights).
+// Local fonts keep builds network-independent (Cloudflare/Vercel) and avoid
+// any third-party font request at runtime. Variables go on <html> so the
+// @theme --font-* aliases in globals.css resolve.
+const cinzel = localFont({
+  src: [{ path: "./fonts/cinzel-latin-variable.woff2", weight: "400 700", style: "normal" }],
   variable: "--font-cinzel",
   display: "swap",
 });
-const libreBaskerville = Libre_Baskerville({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  style: ["normal", "italic"],
+const libreBaskerville = localFont({
+  src: [
+    { path: "./fonts/libre-baskerville-latin-variable.woff2", weight: "400 700", style: "normal" },
+    { path: "./fonts/libre-baskerville-latin-italic.woff2", weight: "400", style: "italic" },
+  ],
   variable: "--font-libre",
   display: "swap",
 });
