@@ -22,7 +22,8 @@ interface DashaTimelineProps {
     className?: string;
 }
 
-function parseDate(dateStr: string): Date {
+function parseDate(dateStr?: string): Date {
+    if (!dateStr) return new Date();
     // Handle DD-MM-YYYY format
     const parts = dateStr.split("-");
     if (parts.length === 3 && parts[0].length <= 2) {

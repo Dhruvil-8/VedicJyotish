@@ -43,10 +43,15 @@ export function normalizeDateInput(d: string): string {
 /**
  * Parses a date string in DD/MM/YYYY format to a JS Date object.
  */
-export function parseDate(dateStr: string): Date {
-  const parts = dateStr.split("/");
+export function parseDate(dateStr?: string): Date {
+  if (!dateStr || typeof dateStr !== "string") return new Date();
+  const sep = dateStr.includes("-") ? "-" : "/";
+  const parts = dateStr.split(sep);
   if (parts.length === 3) {
-    return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+    if (parts[0].length === 4) {
+      return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    }
+    return new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
   }
   return new Date(dateStr);
 }

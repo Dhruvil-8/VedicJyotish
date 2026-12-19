@@ -20,7 +20,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' data: blob:",
-  `connect-src 'self' https://photon.komoot.io https://challenges.cloudflare.com${directApiOrigin ? ` ${directApiOrigin}` : ""}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
+  `connect-src 'self' https://photon.komoot.io https://nominatim.openstreetmap.org https://challenges.cloudflare.com${directApiOrigin ? ` ${directApiOrigin}` : ""}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
   "frame-src https://challenges.cloudflare.com",
   "worker-src 'self' 'wasm-unsafe-eval' blob:",
   "manifest-src 'self'",

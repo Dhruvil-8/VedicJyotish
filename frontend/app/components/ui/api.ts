@@ -47,6 +47,9 @@ const OFFLINE_CITIES = [
   { name: "Mumbai, Maharashtra, India", lat: 19.076, lon: 72.8777 },
   { name: "Ahmedabad, Gujarat, India", lat: 23.0225, lon: 72.5714 },
   { name: "Surat, Gujarat, India", lat: 21.1702, lon: 72.8311 },
+  { name: "Gandevi, Gujarat, India", lat: 20.8167, lon: 72.998 },
+  { name: "Navsari, Gujarat, India", lat: 20.9467, lon: 72.952 },
+  { name: "Valsad, Gujarat, India", lat: 20.5992, lon: 72.9342 },
   { name: "Vadodara, Gujarat, India", lat: 22.3072, lon: 73.1812 },
   { name: "Rajkot, Gujarat, India", lat: 22.3039, lon: 70.8022 },
   { name: "Bengaluru, Karnataka, India", lat: 12.9716, lon: 77.5946 },
@@ -96,7 +99,27 @@ export const searchCity = async (query: string) => {
     console.warn("Direct Photon API search failed, attempting fallback:", err);
   }
 
-  // 2. Seamless fallback to backend /search_city
+  // 2. Fallback to OpenStreetMap Nominatim geocoding
+  try {
+    const nomRes = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=8&q=${encodeURIComponent(query.trim())}`,
+      { signal: AbortSignal.timeout(4000) },
+    );
+    if (nomRes.ok) {
+      const rows = await nomRes.json();
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.map((r: any) => ({
+          name: String(r.display_name || query),
+          lat: Number(r.lat),
+          lon: Number(r.lon),
+        }));
+      }
+    }
+  } catch (err) {
+    console.warn("Nominatim city search failed, attempting backend fallback:", err);
+  }
+
+  // 3. Seamless fallback to backend /search_city
   try {
     const res = await fetch(`${API_BASE}/search_city?q=${encodeURIComponent(query.trim())}`, {
       headers: getHeaders(),

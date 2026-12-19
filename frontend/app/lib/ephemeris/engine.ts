@@ -451,8 +451,60 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     if (!p.masa && p.lunar_month?.name) {
       p.masa = p.lunar_month.name;
     }
-    if (!p.samvatsara_name && p.samvatsara) {
-      p.samvatsara_name = p.samvatsara;
+    if (!p.samvatsara_name && p.samvatsara != null) {
+      const SAMVATSARA_60 = [
+        "Prabhava", "Vibhava", "Shukla", "Pramodoota", "Prajothpatti", "Angirasa",
+        "Shrimukha", "Bhava", "Yuva", "Dhata", "Ishvara", "Bahudhanya",
+        "Pramadi", "Vikrama", "Vrisha", "Chitrabhanu", "Svabhanu", "Tarana",
+        "Parthiva", "Vyaya", "Sarvajit", "Sarvadhari", "Virodhi", "Vikriti",
+        "Khara", "Nandana", "Vijaya", "Jaya", "Manmatha", "Durmukhi",
+        "Hevilambi", "Vilambi", "Vikari", "Sharvari", "Plava", "Shubhakrit",
+        "Shobhakrit", "Krodhi", "Vishvavasu", "Parabhava", "Plavanga", "Kilaka",
+        "Saumya", "Sadharana", "Virodhikrit", "Paridhavi", "Pramadicha", "Ananda",
+        "Rakshasa", "Nala", "Pingala", "Kalayukti", "Siddharthi", "Raudra",
+        "Durmati", "Dundubhi", "Rudhirodgari", "Raktakshi", "Krodhana", "Akshaya",
+      ];
+      if (typeof p.samvatsara === "number") {
+        p.samvatsara_name = SAMVATSARA_60[((Math.round(p.samvatsara) - 1) % 60 + 60) % 60];
+      } else {
+        p.samvatsara_name = String(p.samvatsara);
+      }
+    }
+    if (p.choghadiya && !Array.isArray(p.choghadiya) && typeof p.choghadiya === "object") {
+      const mapChog = (arr: any) =>
+        Array.isArray(arr)
+          ? arr.map((c: any) => {
+              const nm = String(c.name || "");
+              const isGood = ["Amrit", "Shubh", "Labh", "Char"].includes(nm);
+              return {
+                ...c,
+                nature: isGood ? "Auspicious" : "Inauspicious",
+                start: String(c.start || "").slice(0, 5),
+                end: String(c.end || "").slice(0, 5),
+              };
+            })
+          : [];
+      const dayArr = mapChog(p.choghadiya.day);
+      const nightArr = mapChog(p.choghadiya.night);
+      p.choghadiya_raw = p.choghadiya;
+      p.choghadiya = dayArr;
+      p.choghadiya_night = nightArr;
+    }
+    if (Array.isArray(p.shubha_hora) && !p.horas_day) {
+      const mapHora = (arr: any[], offset: number) =>
+        arr.map((h: any, idx: number) => {
+          const pl = String(h.planet || "");
+          const isGood = ["Jupiter", "Venus", "Mercury", "Moon"].includes(pl);
+          return {
+            hora_num: offset + idx + 1,
+            planet: pl,
+            nature: isGood ? "Auspicious" : "Inauspicious",
+            start: String(h.start || "").slice(0, 5),
+            end: String(h.end || "").slice(0, 5),
+          };
+        });
+      p.horas_day = mapHora(p.shubha_hora.slice(0, 12), 0);
+      p.horas_night = mapHora(p.shubha_hora.slice(12, 24), 12);
     }
     if (!p.masa_amanta && p.lunar_month?.name) {
       p.masa_amanta = p.lunar_month.name;
@@ -492,6 +544,25 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
         .replace(/\b\w/g, (c) => c.toUpperCase()),
       description: Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : "",
     }));
+  }
+  if (Array.isArray(raw.vimshottari_timeline)) {
+    const normDasha = (node: any): any => {
+      if (!node || typeof node !== "object") return node;
+      const start = node.start || node.start_date || "";
+      const end = node.end || node.end_date || "";
+      return {
+        ...node,
+        start,
+        start_date: start,
+        end,
+        end_date: end,
+        antardashas: Array.isArray(node.antardashas) ? node.antardashas.map(normDasha) : undefined,
+        pratyantardashas: Array.isArray(node.pratyantardashas)
+          ? node.pratyantardashas.map(normDasha)
+          : undefined,
+      };
+    };
+    raw.vimshottari_timeline = raw.vimshottari_timeline.map(normDasha);
   }
   if (!raw.shadbala && raw.strength?.shadbala && typeof raw.strength.shadbala === "object") {
     const planet_balas: Record<string, any> = {};
