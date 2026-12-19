@@ -75,6 +75,7 @@ export const searchCity = async (query: string) => {
   try {
     const photonRes = await fetch(
       `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=8`,
+      { signal: AbortSignal.timeout(4000) },
     );
     if (photonRes.ok) {
       const data = await photonRes.json();
@@ -97,10 +98,19 @@ export const searchCity = async (query: string) => {
 
   // 2. Seamless fallback to backend /search_city
   try {
-    const res = await fetch(`${API_BASE}/search_city?query=${encodeURIComponent(query)}`, {
+    const res = await fetch(`${API_BASE}/search_city?q=${encodeURIComponent(query.trim())}`, {
       headers: getHeaders(),
+      signal: AbortSignal.timeout(4000),
     });
-    if (res.ok) return res.json();
+    if (res.ok) {
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.map((r: any) => ({
+          ...r,
+          timezone: r.timezone ?? r.timezone_offset_hours,
+        }));
+      }
+    }
   } catch {
     // Offline fallback below
   }

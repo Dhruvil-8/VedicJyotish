@@ -246,6 +246,21 @@ function expandSignCode(s: any): string {
 function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: string) {
   const setSidMode = swe.cwrap("swe_set_sid_mode_wrap", null, ["number", "number", "number"]);
   const getAyanamsa = swe.cwrap("swe_get_ayanamsa_ut_wrap", "number", ["number"]);
+  const calcUt = swe.cwrap("swe_calc_ut_wrap", "number", [
+    "number",
+    "number",
+    "number",
+    "number",
+    "number",
+  ]);
+  const housesWrap = swe.cwrap("swe_houses_wrap", "number", [
+    "number",
+    "number",
+    "number",
+    "number",
+    "number",
+    "number",
+  ]);
   const { sidMode, isSidereal } = ayanamsaToSidMode(ayanamsa);
   if (isSidereal) {
     setSidMode(sidMode, 0, 0);
@@ -263,6 +278,13 @@ function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: stri
     useTrueNode ? SE_TRUE_NODE : SE_MEAN_NODE,
   ];
 
+  // Pre-allocate scratch buffers once per provider to avoid thousands of WASM malloc/free calls.
+  const xxPtr = swe._malloc(6 * 8);
+  const serrPtr = swe._malloc(256);
+  const cuspsPtr = swe._malloc(13 * 8);
+  const ascmcPtr = swe._malloc(10 * 8);
+  const lonCache = new Map<string, [number, number]>();
+
   const calcLonSpeed = (jdUt: number, planet: number): [number, number] => {
     if (planet === 8) {
       const [lon, spd] = calcLonSpeed(jdUt, 7);
@@ -270,22 +292,18 @@ function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: stri
     }
     const body = bodyIds[planet];
     if (body === undefined) throw new Error(`Unknown planet id: ${planet}`);
-    const xxPtr = swe._malloc(6 * 8);
-    const serrPtr = swe._malloc(256);
-    try {
-      swe.ccall(
-        "swe_calc_ut_wrap",
-        "number",
-        ["number", "number", "number", "number", "number"],
-        [jdUt, body, planetFlags, xxPtr, serrPtr],
-      );
-      const lon = swe.getValue(xxPtr, "double");
-      const spd = swe.getValue(xxPtr + 24, "double");
-      return [((lon % 360) + 360) % 360, spd];
-    } finally {
-      swe._free(xxPtr);
-      swe._free(serrPtr);
-    }
+    const key = `${Math.round(jdUt * 86400)}|${planet}`;
+    const cached = lonCache.get(key);
+    if (cached) return cached;
+
+    if (isSidereal) setSidMode(sidMode, 0, 0);
+    calcUt(jdUt, body, planetFlags, xxPtr, serrPtr);
+    const lon = ((swe.getValue(xxPtr, "double") % 360) + 360) % 360;
+    const spd = swe.getValue(xxPtr + 24, "double");
+    const pair: [number, number] = [lon, spd];
+    if (lonCache.size > 4096) lonCache.clear();
+    lonCache.set(key, pair);
+    return pair;
   };
 
   return {
@@ -296,51 +314,38 @@ function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: stri
       return calcLonSpeed(jdUt, planet);
     },
     houses(jdUt: number, lat: number, lon: number, hsys: number) {
-      const xxPtr = swe._malloc(6 * 8);
-      const serrPtr = swe._malloc(256);
-      const cuspsPtr = swe._malloc(13 * 8);
-      const ascmcPtr = swe._malloc(10 * 8);
-      try {
-        let nutLon = 0;
-        if (isSidereal) {
-          swe.ccall(
-            "swe_calc_ut_wrap",
-            "number",
-            ["number", "number", "number", "number", "number"],
-            [jdUt, -1, 0, xxPtr, serrPtr],
-          );
-          nutLon = swe.getValue(xxPtr + 16, "double");
-        }
-        const ayanamsaVal = isSidereal ? getAyanamsa(jdUt) : 0.0;
-        swe.ccall(
-          "swe_houses_wrap",
-          "number",
-          ["number", "number", "number", "number", "number", "number"],
-          [jdUt, lat, lon, hsys, cuspsPtr, ascmcPtr],
-        );
-        const toSid = (deg: number) =>
-          isSidereal ? (((deg - nutLon - ayanamsaVal) % 360) + 360) % 360 : ((deg % 360) + 360) % 360;
-        const ascendant = toSid(swe.getValue(ascmcPtr, "double"));
-        const mc = toSid(swe.getValue(ascmcPtr + 8, "double"));
-        const cusps: number[] = [];
-        for (let i = 1; i <= 12; i++) {
-          cusps.push(toSid(swe.getValue(cuspsPtr + i * 8, "double")));
-        }
-        return { ascendant, mc, cusps };
-      } finally {
-        swe._free(xxPtr);
-        swe._free(serrPtr);
-        swe._free(cuspsPtr);
-        swe._free(ascmcPtr);
+      let nutLon = 0;
+      if (isSidereal) {
+        setSidMode(sidMode, 0, 0);
+        calcUt(jdUt, -1, 0, xxPtr, serrPtr);
+        nutLon = swe.getValue(xxPtr + 16, "double");
       }
+      const ayanamsaVal = isSidereal ? getAyanamsa(jdUt) : 0.0;
+      housesWrap(jdUt, lat, lon, hsys, cuspsPtr, ascmcPtr);
+      const toSid = (deg: number) =>
+        isSidereal ? (((deg - nutLon - ayanamsaVal) % 360) + 360) % 360 : ((deg % 360) + 360) % 360;
+      const ascendant = toSid(swe.getValue(ascmcPtr, "double"));
+      const mc = toSid(swe.getValue(ascmcPtr + 8, "double"));
+      const cusps: number[] = [];
+      for (let i = 1; i <= 12; i++) {
+        cusps.push(toSid(swe.getValue(cuspsPtr + i * 8, "double")));
+      }
+      return { ascendant, mc, cusps };
     },
   };
 }
 
+const wasmEngineCache = new Map<string, any>();
+
 export async function getWasmEngine(ayanamsa?: string, nodeType?: string): Promise<any> {
+  const key = `${(ayanamsa || "Lahiri").trim().toLowerCase()}|${(nodeType || "Mean").trim().toLowerCase()}`;
+  const cached = wasmEngineCache.get(key);
+  if (cached) return cached;
   const [swe, wasm] = await Promise.all([initSwissEphemeris(), initVedicWasm()]);
   const provider = createBrowserSwissProvider(swe, ayanamsa, nodeType);
-  return new wasm.WasmEngine(provider);
+  const eng = new wasm.WasmEngine(provider);
+  wasmEngineCache.set(key, eng);
+  return eng;
 }
 
 const FULL_SIGNS_ORDERED = [
@@ -387,14 +392,21 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     raw.ascendant.sign = expandSignCode(raw.ascendant.sign);
   }
   if (Array.isArray(raw.planetary_table)) {
-    raw.planetary_table = raw.planetary_table.map((p: any) => ({
-      ...p,
-      sign: expandSignCode(p.sign),
-      navamsa_sign: expandSignCode(p.navamsa_sign),
-      pada: p.nakshatra_pada ?? p.pada ?? 1,
-      deg_in_sign: p.sign_degree ?? (typeof p.degree === "number" ? p.degree % 30 : 0),
-      full_degree: p.degree ?? p.longitude_deg ?? 0,
-    }));
+    const d9Planets = Array.isArray(raw.divisional_charts?.D9?.planets)
+      ? raw.divisional_charts.D9.planets
+      : [];
+    raw.planetary_table = raw.planetary_table.map((p: any) => {
+      const d9Match = d9Planets.find((x: any) => x.name === p.name);
+      const deg = p.longitude_deg ?? p.degree ?? 0;
+      return {
+        ...p,
+        sign: expandSignCode(p.sign),
+        navamsa_sign: expandSignCode(p.navamsa_sign || d9Match?.sign || ""),
+        pada: p.nakshatra_pada ?? p.pada ?? 1,
+        deg_in_sign: p.sign_degree ?? (typeof deg === "number" ? deg % 30 : 0),
+        full_degree: deg,
+      };
+    });
   }
   // Build D1 chart_data (house_1..house_12) from raw.houses + raw.planetary_table
   const d1Map: Record<string, any> = {};
@@ -432,11 +444,43 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     };
   }
   if (raw.panchanga && typeof raw.panchanga === "object") {
-    if (!raw.panchanga.paksha && raw.panchanga.tithi?.paksha) {
-      raw.panchanga.paksha = raw.panchanga.tithi.paksha;
+    const p = raw.panchanga;
+    if (!p.paksha && p.tithi?.paksha) {
+      p.paksha = p.tithi.paksha;
     }
-    if (!raw.panchanga.masa && raw.panchanga.lunar_month?.name) {
-      raw.panchanga.masa = raw.panchanga.lunar_month.name;
+    if (!p.masa && p.lunar_month?.name) {
+      p.masa = p.lunar_month.name;
+    }
+    if (!p.samvatsara_name && p.samvatsara) {
+      p.samvatsara_name = p.samvatsara;
+    }
+    if (!p.masa_amanta && p.lunar_month?.name) {
+      p.masa_amanta = p.lunar_month.name;
+    }
+    const fmtPair = (arr: any) =>
+      Array.isArray(arr) && arr.length >= 2
+        ? `${String(arr[0]).slice(0, 5)} - ${String(arr[1]).slice(0, 5)}`
+        : undefined;
+    if (!p.rahu_kaal && p.kaala_windows?.rahu_kaalam) {
+      p.rahu_kaal = fmtPair(p.kaala_windows.rahu_kaalam);
+    }
+    if (!p.yamagandam && p.kaala_windows?.yamagandam) {
+      p.yamagandam = fmtPair(p.kaala_windows.yamagandam);
+    }
+    if (!p.gulikai && p.kaala_windows?.gulikai) {
+      p.gulikai = fmtPair(p.kaala_windows.gulikai);
+    }
+    if (!p.abhijit_muhurat && p.abhijit_muhurta) {
+      p.abhijit_muhurat = fmtPair(p.abhijit_muhurta);
+    }
+    const parts = String(birth.date || "").split("/");
+    const yr = parts.length === 3 ? Number(parts[2]) : new Date().getFullYear();
+    const mo = parts.length === 3 ? Number(parts[1]) : new Date().getMonth() + 1;
+    if (!p.vikram_samvat && Number.isFinite(yr)) {
+      p.vikram_samvat = mo >= 4 ? yr + 57 : yr + 56;
+    }
+    if (!p.shaka_samvat && Number.isFinite(yr)) {
+      p.shaka_samvat = mo >= 4 ? yr - 78 : yr - 79;
     }
   }
   if (raw.yogas?.yogas_engine_raw?.classical_yogas && !Array.isArray(raw.yogas)) {
@@ -733,50 +777,42 @@ export async function computeClientChart(data: any): Promise<any> {
     dasha_start: "birth",
   };
   const engine = await getWasmEngine(profile.ayanamsa, profile.node_type);
-  try {
-    const req = {
-      birth_data: {
-        date: data.date,
-        time: data.time,
-        city: data.city || "Custom",
-        lat,
-        lon,
-        timezone_offset_hours: tz,
-      },
-      profile,
-    };
-    const raw = JSON.parse(engine.chartComplete(JSON.stringify(req)));
-    return normalizeChartForWeb(raw, data, tz);
-  } finally {
-    engine.free?.();
-  }
+  const req = {
+    birth_data: {
+      date: data.date,
+      time: data.time,
+      city: data.city || "Custom",
+      lat,
+      lon,
+      timezone_offset_hours: tz,
+    },
+    profile,
+  };
+  const raw = JSON.parse(engine.chartComplete(JSON.stringify(req)));
+  return normalizeChartForWeb(raw, data, tz);
 }
 
 export async function computeClientCompatibility(payload: any): Promise<any> {
   const engine = await getWasmEngine("Lahiri", "Mean");
-  try {
-    const normSide = (side: any) => {
-      const b = side?.birth_data || side || {};
-      return {
-        birth_data: {
-          date: b.date,
-          time: b.time,
-          city: b.city || "Custom",
-          lat: Number(b.lat),
-          lon: Number(b.lon),
-          timezone_offset_hours: Number(b.timezone_offset_hours ?? b.timezone ?? 5.5),
-        },
-      };
+  const normSide = (side: any) => {
+    const b = side?.birth_data || side || {};
+    return {
+      birth_data: {
+        date: b.date,
+        time: b.time,
+        city: b.city || "Custom",
+        lat: Number(b.lat),
+        lon: Number(b.lon),
+        timezone_offset_hours: Number(b.timezone_offset_hours ?? b.timezone ?? 5.5),
+      },
     };
-    const req = {
-      boy: normSide(payload.boy),
-      girl: normSide(payload.girl),
-      method: payload.method || "North",
-    };
-    return JSON.parse(engine.compatibility(JSON.stringify(req)));
-  } finally {
-    engine.free?.();
-  }
+  };
+  const req = {
+    boy: normSide(payload.boy),
+    girl: normSide(payload.girl),
+    method: payload.method || "North",
+  };
+  return JSON.parse(engine.compatibility(JSON.stringify(req)));
 }
 
 /**
@@ -784,22 +820,18 @@ export async function computeClientCompatibility(payload: any): Promise<any> {
  */
 export async function computeClientMuhurtha(payload: any): Promise<any> {
   const engine = await getWasmEngine("Lahiri", "Mean");
-  try {
-    const req = {
-      date: payload.date,
-      time: payload.time,
-      lat: Number(payload.lat),
-      lon: Number(payload.lon),
-      timezone_offset_hours: Number(payload.timezone_offset_hours ?? payload.timezone ?? 5.5),
-      activity: String(payload.activity || "general").toLowerCase(),
-      direction: payload.direction || undefined,
-      birth_moon_nakshatra: payload.birth_moon_nakshatra || undefined,
-      birth_moon_sign: payload.birth_moon_sign || undefined,
-    };
-    return JSON.parse(engine.muhurthaEvaluate(JSON.stringify(req)));
-  } finally {
-    engine.free?.();
-  }
+  const req = {
+    date: payload.date,
+    time: payload.time,
+    lat: Number(payload.lat),
+    lon: Number(payload.lon),
+    timezone_offset_hours: Number(payload.timezone_offset_hours ?? payload.timezone ?? 5.5),
+    activity: String(payload.activity || "general").toLowerCase(),
+    direction: payload.direction || undefined,
+    birth_moon_nakshatra: payload.birth_moon_nakshatra || undefined,
+    birth_moon_sign: payload.birth_moon_sign || undefined,
+  };
+  return JSON.parse(engine.muhurthaEvaluate(JSON.stringify(req)));
 }
 
 const MASA_NAMES = [
@@ -1171,23 +1203,19 @@ export async function computeClientCalendar(payload: {
   if (!Number.isFinite(tz) || tz < -24 || tz > 24) throw new Error("Invalid timezone offset.");
 
   const engine = await getWasmEngine("Lahiri", "Mean");
-  try {
-    const req = {
-      year,
-      month,
-      lat,
-      lon,
-      timezone_offset_hours: tz,
-      tradition: payload.tradition || "gujarat",
-      view_mode: payload.view_mode || "lunar",
-      lunar_masa: payload.lunar_masa ?? undefined,
-      masa_type: payload.masa_type ?? undefined,
-      is_adhik: payload.is_adhik ?? undefined,
-    };
-    return JSON.parse(engine.calendar(JSON.stringify(req)));
-  } finally {
-    engine.free?.();
-  }
+  const req = {
+    year,
+    month,
+    lat,
+    lon,
+    timezone_offset_hours: tz,
+    tradition: payload.tradition || "gujarat",
+    view_mode: payload.view_mode || "lunar",
+    lunar_masa: payload.lunar_masa ?? undefined,
+    masa_type: payload.masa_type ?? undefined,
+    is_adhik: payload.is_adhik ?? undefined,
+  };
+  return JSON.parse(engine.calendar(JSON.stringify(req)));
 }
 
 export interface PanchangaTimelineSegment {
@@ -1450,30 +1478,26 @@ export async function computeClientTransits(payload: {
     house_system: "WholeSign",
   };
   const engine = await getWasmEngine(profile.ayanamsa, profile.node_type);
-  try {
-    const tz = Number(payload.birth_data.timezone ?? 5.5);
-    const req = {
-      birth_data: {
-        date: payload.birth_data.date,
-        time: payload.birth_data.time,
-        city: payload.birth_data.city || "Custom",
-        lat: Number(payload.birth_data.lat),
-        lon: Number(payload.birth_data.lon),
-        timezone_offset_hours: tz,
-      },
-      profile,
-      transit_date: payload.transit_date,
-      transit_time: payload.transit_time,
-    };
-    const res = JSON.parse(engine.transits(JSON.stringify(req)));
-    if (Array.isArray(res.transit_planets)) {
-      res.transit_planets = res.transit_planets.map((p: any) => ({
-        ...p,
-        sign: expandSignCode(p.sign),
-      }));
-    }
-    return res;
-  } finally {
-    engine.free?.();
+  const tz = Number(payload.birth_data.timezone ?? 5.5);
+  const req = {
+    birth_data: {
+      date: payload.birth_data.date,
+      time: payload.birth_data.time,
+      city: payload.birth_data.city || "Custom",
+      lat: Number(payload.birth_data.lat),
+      lon: Number(payload.birth_data.lon),
+      timezone_offset_hours: tz,
+    },
+    profile,
+    transit_date: payload.transit_date,
+    transit_time: payload.transit_time,
+  };
+  const res = JSON.parse(engine.transits(JSON.stringify(req)));
+  if (Array.isArray(res.transit_planets)) {
+    res.transit_planets = res.transit_planets.map((p: any) => ({
+      ...p,
+      sign: expandSignCode(p.sign),
+    }));
   }
+  return res;
 }
