@@ -270,23 +270,33 @@ function expandSignCode(s: any): string {
 }
 
 function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: string) {
-  const setSidMode = swe.cwrap("swe_set_sid_mode_wrap", null, ["number", "number", "number"]);
-  const getAyanamsa = swe.cwrap("swe_get_ayanamsa_ut_wrap", "number", ["number"]);
-  const calcUt = swe.cwrap("swe_calc_ut_wrap", "number", [
-    "number",
-    "number",
-    "number",
-    "number",
-    "number",
-  ]);
-  const housesWrap = swe.cwrap("swe_houses_wrap", "number", [
-    "number",
-    "number",
-    "number",
-    "number",
-    "number",
-    "number",
-  ]);
+  // Prefer direct Emscripten exports (avoid cwrap argument marshalling on
+  // hot paths); fall back to cwrap if the build does not expose them.
+  const setSidMode =
+    swe._swe_set_sid_mode_wrap ||
+    swe.cwrap("swe_set_sid_mode_wrap", null, ["number", "number", "number"]);
+  const getAyanamsa =
+    swe._swe_get_ayanamsa_ut_wrap ||
+    swe.cwrap("swe_get_ayanamsa_ut_wrap", "number", ["number"]);
+  const calcUt =
+    swe._swe_calc_ut_wrap ||
+    swe.cwrap("swe_calc_ut_wrap", "number", [
+      "number",
+      "number",
+      "number",
+      "number",
+      "number",
+    ]);
+  const housesWrap =
+    swe._swe_houses_wrap ||
+    swe.cwrap("swe_houses_wrap", "number", [
+      "number",
+      "number",
+      "number",
+      "number",
+      "number",
+      "number",
+    ]);
   const { sidMode, isSidereal } = ayanamsaToSidMode(ayanamsa);
   if (isSidereal) {
     setSidMode(sidMode, 0, 0);
@@ -332,6 +342,149 @@ function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: stri
     return pair;
   };
 
+  // Local rise/set solver matching jyotish-panchanga's geometric-altitude
+  // crossing algorithm. Running the scan in JS (instead of falling back to
+  // the Rust altitude solver that crosses the WASM boundary on every
+  // 5-minute sample) cuts monthly Panchanga calendar time from seconds to
+  // a fraction of a second.
+  const OBLIQUITY_DEG = 23.4392811;
+  const DEG2RAD = Math.PI / 180;
+  const EARTH_RADIUS_M = 6371000;
+  const norm360 = (x: number) => ((x % 360) + 360) % 360;
+  const riseSetCache = new Map<string, number | null>();
+
+  const riseSetEvent = (
+    jdSeed: number,
+    body: number,
+    rising: boolean,
+    lat: number,
+    lon: number,
+    elevation: number,
+    targetAlt: number,
+  ): number | null => {
+    const cacheKey = `${Math.round(jdSeed * 86400)}|${body}|${rising ? 1 : 0}|${lat.toFixed(5)}|${lon.toFixed(5)}|${elevation}|${targetAlt}`;
+    if (riseSetCache.has(cacheKey)) return riseSetCache.get(cacheKey) ?? null;
+    if (isSidereal) setSidMode(sidMode, 0, 0);
+    const bodyId = bodyIds[body];
+    if (bodyId === undefined) return null;
+    const ayanamsaVal = isSidereal ? getAyanamsa(jdSeed + 0.5) : 0.0;
+    const dip =
+      Number.isFinite(elevation) && elevation > 0
+        ? Math.acos(EARTH_RADIUS_M / (EARTH_RADIUS_M + elevation)) / DEG2RAD
+        : 0;
+    const threshold = targetAlt - dip;
+    const eps = OBLIQUITY_DEG * DEG2RAD;
+    const cosEps = Math.cos(eps);
+    const sinEps = Math.sin(eps);
+    const sinLat = Math.sin(lat * DEG2RAD);
+    const cosLat = Math.cos(lat * DEG2RAD);
+
+    const gmstDeg = (jd: number): number => {
+      const t = (jd - 2451545.0) / 36525.0;
+      return norm360(
+        280.46061837 +
+          360.98564736629 * (jd - 2451545.0) +
+          0.000387933 * t * t -
+          (t * t * t) / 38710000.0,
+      );
+    };
+    const positionAt = (jd: number): { raDeg: number; decRad: number } => {
+      calcUt(jd, bodyId, planetFlags, xxPtr, serrPtr);
+      const siderealLon = norm360(swe.getValue(xxPtr, "double"));
+      const lonTrop = isSidereal ? siderealLon + ayanamsaVal : siderealLon;
+      const lam = lonTrop * DEG2RAD;
+      const raDeg = norm360(
+        Math.atan2(cosEps * Math.sin(lam), Math.cos(lam)) / DEG2RAD,
+      );
+      const decRad = Math.asin(Math.max(-1, Math.min(1, sinEps * Math.sin(lam))));
+      return { raDeg, decRad };
+    };
+    const altitudeAt = (jd: number): number => {
+      const { raDeg, decRad } = positionAt(jd);
+      const hourAngle = (gmstDeg(jd) + lon - raDeg) * DEG2RAD;
+      const sinAlt =
+        sinLat * Math.sin(decRad) + cosLat * Math.cos(decRad) * Math.cos(hourAngle);
+      return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / DEG2RAD;
+    };
+
+    let result: number | null = null;
+
+    // Fast analytic start + Newton refinement for the Sun (used heavily by
+    // the monthly calendar scan). Falls back to the full 5-minute scan when
+    // the quick solve is ambiguous (high latitudes, polar transitions).
+    if (body === 0) {
+      let jd = jdSeed + 0.5;
+      const sinTarget = Math.sin(threshold * DEG2RAD);
+      let validGuess = true;
+      for (let iter = 0; iter < 5; iter++) {
+        const { raDeg, decRad } = positionAt(jd);
+        const denom = cosLat * Math.cos(decRad);
+        const cosH = denom !== 0 ? (sinTarget - sinLat * Math.sin(decRad)) / denom : NaN;
+        if (!Number.isFinite(cosH) || cosH <= -0.99999 || cosH >= 0.99999) {
+          validGuess = false;
+          break;
+        }
+        const h0 = Math.acos(cosH) / DEG2RAD;
+        const targetH = rising ? -h0 : h0;
+        const currentH = gmstDeg(jd) + lon - raDeg;
+        let delta = targetH - currentH;
+        delta = (((delta + 540) % 360) + 360) % 360 - 180;
+        jd += delta / 360.98564736629;
+        if (jd < jdSeed - 0.2 || jd > jdSeed + 1.2) {
+          validGuess = false;
+          break;
+        }
+        if (Math.abs(delta) < 0.00005) break;
+      }
+      if (validGuess && jd >= jdSeed && jd <= jdSeed + 1) {
+        const residual = altitudeAt(jd) - threshold;
+        if (Math.abs(residual) < 0.02) {
+          const after = altitudeAt(jd + 1 / 1440) - threshold;
+          const dirOk = rising ? after > residual : after < residual;
+          if (dirOk) result = jd;
+        }
+      }
+    }
+
+    if (result === null) {
+      const spanDays = body === 1 ? 2.0 : 1.0;
+      const stepDays = 5.0 / 1440.0;
+      const steps = Math.ceil(spanDays / stepDays);
+      const end = jdSeed + spanDays;
+      let prevJd = jdSeed;
+      let prevValue = altitudeAt(prevJd) - threshold;
+
+      for (let i = 1; i <= steps; i++) {
+        const jd = Math.min(jdSeed + i * stepDays, end);
+        const value = altitudeAt(jd) - threshold;
+        const crossed = rising
+          ? prevValue < 0 && value >= 0
+          : prevValue > 0 && value <= 0;
+        if (crossed) {
+          let lo = prevJd;
+          let hi = jd;
+          for (let k = 0; k < 80; k++) {
+            if (hi - lo < 0.5 / 86400.0) break;
+            const mid = (lo + hi) * 0.5;
+            const fm = altitudeAt(mid) - threshold;
+            const isPrevSide = rising ? fm < 0 : fm > 0;
+            if (isPrevSide) lo = mid;
+            else hi = mid;
+          }
+          result = (lo + hi) * 0.5;
+          break;
+        }
+        prevJd = jd;
+        prevValue = value;
+        if (jd >= end) break;
+      }
+    }
+
+    if (riseSetCache.size > 512) riseSetCache.clear();
+    riseSetCache.set(cacheKey, result);
+    return result;
+  };
+
   return {
     planetLongitude(jdUt: number, planet: number): number {
       return calcLonSpeed(jdUt, planet)[0];
@@ -358,10 +511,42 @@ function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: stri
       }
       return { ascendant, mc, cusps };
     },
+    riseSetHindu(
+      jdUtSeed: number,
+      body: number,
+      rising: boolean,
+      lat: number,
+      lon: number,
+      elevation: number,
+    ) {
+      return riseSetEvent(jdUtSeed, body, rising, lat, lon, elevation, 0.0);
+    },
+    riseSetApparent(
+      jdUtSeed: number,
+      rising: boolean,
+      lat: number,
+      lon: number,
+      elevation: number,
+    ) {
+      return riseSetEvent(jdUtSeed, 0, rising, lat, lon, elevation, -0.8333333333333334);
+    },
   };
 }
 
 const wasmEngineCache = new Map<string, any>();
+const wasmJsonCache = new Map<string, string>();
+
+function cachedEngineJson(key: string, compute: () => string): string {
+  const hit = wasmJsonCache.get(key);
+  if (hit !== undefined) return hit;
+  const raw = compute();
+  if (wasmJsonCache.size >= 64) {
+    const oldest = wasmJsonCache.keys().next().value;
+    if (oldest !== undefined) wasmJsonCache.delete(oldest);
+  }
+  wasmJsonCache.set(key, raw);
+  return raw;
+}
 
 export async function getWasmEngine(ayanamsa?: string, nodeType?: string): Promise<any> {
   const key = `${(ayanamsa || "Lahiri").trim().toLowerCase()}|${(nodeType || "Mean").trim().toLowerCase()}`;
@@ -1709,7 +1894,9 @@ export async function computeClientExtraDasha(
     system,
     level: 2,
   };
-  return normalizeDashaResponse(JSON.parse(engine.dasha(JSON.stringify(req))));
+  const cacheKey = `dasha|${system}|${JSON.stringify(req)}`;
+  const raw = cachedEngineJson(cacheKey, () => engine.dasha(JSON.stringify(req)));
+  return normalizeDashaResponse(JSON.parse(raw));
 }
 
 export async function computeClientTajaka(
@@ -1742,7 +1929,10 @@ export async function computeClientTajaka(
     ),
     target_year: Math.trunc(Number(targetYear)),
   };
-  const raw = JSON.parse(engine.dispatch("chart/tajaka", JSON.stringify(req)));
+  const cacheKey = `tajaka|${JSON.stringify(req)}`;
+  const raw = JSON.parse(
+    cachedEngineJson(cacheKey, () => engine.dispatch("chart/tajaka", JSON.stringify(req))),
+  );
   if (raw && typeof raw === "object") {
     if (raw.annual_lagna?.sign) raw.annual_lagna.sign = expandSignCode(raw.annual_lagna.sign);
     if (raw.muntha?.sign) raw.muntha.sign = expandSignCode(raw.muntha.sign);
@@ -2186,7 +2376,8 @@ export async function computeClientCalendar(payload: {
     masa_type: payload.masa_type ?? undefined,
     is_adhik: payload.is_adhik ?? undefined,
   };
-  return JSON.parse(engine.calendar(JSON.stringify(req)));
+  const cacheKey = `calendar|${JSON.stringify(req)}`;
+  return JSON.parse(cachedEngineJson(cacheKey, () => engine.calendar(JSON.stringify(req))));
 }
 
 export interface PanchangaTimelineSegment {
