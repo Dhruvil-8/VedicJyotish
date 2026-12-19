@@ -798,34 +798,54 @@ export function generateLifeTimelinePhases(
 
   const now = new Date();
   const currentYear = now.getFullYear();
-
-  const parseYear = (dateStr: string): number => {
-    if (!dateStr) return currentYear;
-    const parts = dateStr.includes("-") ? dateStr.split("-") : dateStr.split("/");
-    if (parts.length === 3) {
-      if (parts[2].length === 4) return parseInt(parts[2], 10);
-      if (parts[0].length === 4) return parseInt(parts[0], 10);
-    }
-    return currentYear;
+  const VIMSHOTTARI_YEARS: Record<string, number> = {
+    Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17,
   };
 
-  const parseDate = (dateStr: string): Date => {
-    if (!dateStr) return now;
-    const parts = dateStr.includes("-") ? dateStr.split("-") : dateStr.split("/");
-    if (parts.length === 3) {
-      if (parts[2].length === 4) {
-        return new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
-      }
-      if (parts[0].length === 4) {
-        return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-      }
+  const parseYear = (dateStr?: string | null, fallback?: number): number => {
+    if (!dateStr) return fallback ?? currentYear;
+    const s = String(dateStr).trim();
+    const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (iso) return parseInt(iso[1], 10);
+    const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (dmy) return parseInt(dmy[3], 10);
+    return fallback ?? currentYear;
+  };
+
+  const parseDate = (dateStr?: string | null): Date | null => {
+    if (!dateStr) return null;
+    const s = String(dateStr).trim();
+    const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (iso) {
+      const d = new Date(
+        parseInt(iso[1], 10),
+        parseInt(iso[2], 10) - 1,
+        parseInt(iso[3], 10),
+        parseInt(iso[4] || "0", 10),
+        parseInt(iso[5] || "0", 10),
+        parseInt(iso[6] || "0", 10),
+      );
+      return Number.isNaN(d.getTime()) ? null : d;
     }
-    return now;
+    const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if (dmy) {
+      const d = new Date(
+        parseInt(dmy[3], 10),
+        parseInt(dmy[2], 10) - 1,
+        parseInt(dmy[1], 10),
+      );
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(s);
+    return Number.isNaN(d.getTime()) ? null : d;
   };
 
   return timeline.map((md: any) => {
-    const sYr = parseYear(md.start);
-    const eYr = parseYear(md.end);
+    const sYr = parseYear(md.start, birthYear);
+    const hasMdEnd = Boolean(md.end);
+    const eYr = hasMdEnd
+      ? parseYear(md.end, sYr)
+      : sYr + (VIMSHOTTARI_YEARS[md.lord] || 1);
 
     const isCurrent = currentYear >= sYr && currentYear <= eYr;
     const isPast = eYr < currentYear;
@@ -845,18 +865,20 @@ export function generateLifeTimelinePhases(
     // Sub-period Antardasha Generation
     const rawAds: any[] = md.antardashas && Array.isArray(md.antardashas) ? md.antardashas : [];
     const antardashas: LifeTimelineAntardasha[] = rawAds.map((ad: any) => {
-      const adSYr = parseYear(ad.start);
-      const adEYr = parseYear(ad.end);
+      const adSYr = parseYear(ad.start, sYr);
+      const adEYr = parseYear(ad.end, eYr);
       const adStartDate = parseDate(ad.start);
       const adEndDate = parseDate(ad.end);
 
-      const adIsPast = adEndDate.getTime() < now.getTime();
-      const adIsFuture = adStartDate.getTime() > now.getTime();
-      const adIsCurrent = now >= adStartDate && now <= adEndDate;
+      const adIsPast = adEndDate ? adEndDate.getTime() < now.getTime() : false;
+      const adIsFuture = adStartDate ? adStartDate.getTime() > now.getTime() : false;
+      const adIsCurrent = Boolean(
+        adStartDate && now >= adStartDate && (!adEndDate || now <= adEndDate),
+      );
 
       let progressPercent = 0;
       if (adIsPast) progressPercent = 100;
-      else if (adIsCurrent) {
+      else if (adIsCurrent && adStartDate && adEndDate) {
         const total = adEndDate.getTime() - adStartDate.getTime();
         const el = now.getTime() - adStartDate.getTime();
         progressPercent = total > 0 ? Math.min(100, Math.max(0, Math.round((el / total) * 100))) : 50;
@@ -869,7 +891,7 @@ export function generateLifeTimelinePhases(
         lord: ad.lord,
         mahadashaLord: md.lord,
         startFormatted: ad.start,
-        endFormatted: ad.end,
+        endFormatted: ad.end || "Ongoing",
         startYear: adSYr,
         endYear: adEYr,
         startAge: Math.max(0, adSYr - birthYear),
@@ -891,7 +913,7 @@ export function generateLifeTimelinePhases(
       startYear: sYr,
       endYear: eYr,
       startFormatted: md.start,
-      endFormatted: md.end,
+      endFormatted: md.end || (isCurrent ? "Ongoing" : "—"),
       startAge,
       endAge,
       isPast,

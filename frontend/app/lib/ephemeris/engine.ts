@@ -66,10 +66,12 @@ function ayanamsaToSidMode(name?: string): {
   sidMode: number;
   isSidereal: boolean;
 } {
+  // Mirrors the Rust engine's `ProfileParsed::ayanamsa_mode` + `swe_sid_mode`
+  // table so the browser Swiss provider and the jyotish-wasm profile agree.
   const normalized = (name || "lahiri")
     .trim()
     .toLowerCase()
-    .replace(/[-\s]+/g, "_");
+    .replace(/[\s_-]+/g, "");
   switch (normalized) {
     case "raman":
       return { sidMode: 3, isSidereal: true };
@@ -78,15 +80,36 @@ function ayanamsaToSidMode(name?: string): {
       return { sidMode: 5, isSidereal: true };
     case "yukteshwar":
       return { sidMode: 7, isSidereal: true };
-    case "true_chitra":
-    case "true_citra":
+    case "truechitra":
+    case "truecitra":
+    case "truelahiri":
       return { sidMode: 27, isSidereal: true };
-    case "true_pushya":
+    case "truepushya":
+    case "pushyapaksha":
       return { sidMode: 29, isSidereal: true };
-    case "surya_siddhanta":
     case "suryasiddhanta":
       return { sidMode: 21, isSidereal: true };
-    case "fagan_bradley":
+    case "sscitra":
+      return { sidMode: 26, isSidereal: true };
+    case "ushashashi":
+      return { sidMode: 4, isSidereal: true };
+    case "suryasiddhantamsun":
+      return { sidMode: 22, isSidereal: true };
+    case "aryabhata":
+      return { sidMode: 23, isSidereal: true };
+    case "aryabhatamsun":
+      return { sidMode: 24, isSidereal: true };
+    case "ssrevati":
+      return { sidMode: 25, isSidereal: true };
+    case "truerevati":
+      return { sidMode: 28, isSidereal: true };
+    case "truemula":
+      return { sidMode: 35, isSidereal: true };
+    case "kpsenthil":
+    case "krishnamurtivp291":
+      return { sidMode: 45, isSidereal: true };
+    case "fagan":
+    case "faganbradley":
       return { sidMode: 0, isSidereal: true };
     case "tropical":
       return { sidMode: 0, isSidereal: false };
@@ -99,7 +122,7 @@ function houseSystemToHsys(name?: string): number {
   const normalized = (name || "wholesign")
     .trim()
     .toLowerCase()
-    .replace(/[-\s]+/g, "_");
+    .replace(/[\s_-]+/g, "");
   switch (normalized) {
     case "placidus":
       return 80; // 'P'
@@ -112,8 +135,11 @@ function houseSystemToHsys(name?: string): number {
     case "porphyry":
     case "sripati":
       return 79; // 'O'
+    case "whole":
+    case "wholesign":
+      return 87; // 'W'
     default:
-      return 65; // 'A' (Equal / Ascendant cusp, matches backend_rust::swiss)
+      return 65; // 'A' (Equal / Ascendant cusp)
   }
 }
 
@@ -386,6 +412,553 @@ function buildVargaHouseMap(vargaObj: any): Record<string, any> {
   return out;
 }
 
+const NAKSHATRA_NAMES_27 = [
+  "Ashwini",
+  "Bharani",
+  "Krittika",
+  "Rohini",
+  "Mrigashira",
+  "Ardra",
+  "Punarvasu",
+  "Pushya",
+  "Ashlesha",
+  "Magha",
+  "Purva Phalguni",
+  "Uttara Phalguni",
+  "Hasta",
+  "Chitra",
+  "Swati",
+  "Vishakha",
+  "Anuradha",
+  "Jyeshtha",
+  "Mula",
+  "Purva Ashadha",
+  "Uttara Ashadha",
+  "Shravana",
+  "Dhanishta",
+  "Shatabhisha",
+  "Purva Bhadrapada",
+  "Uttara Bhadrapada",
+  "Revati",
+];
+
+const NAKSHATRA_LORDS_9 = [
+  "Ketu",
+  "Venus",
+  "Sun",
+  "Moon",
+  "Mars",
+  "Rahu",
+  "Jupiter",
+  "Saturn",
+  "Mercury",
+];
+
+const MASA_NAMES_12 = [
+  "Chaitra",
+  "Vaishakha",
+  "Jyaishtha",
+  "Ashadha",
+  "Shravana",
+  "Bhadrapada",
+  "Ashwina",
+  "Kartika",
+  "Margashirsha",
+  "Pausha",
+  "Magha",
+  "Phalguna",
+];
+
+const RITU_BY_MASA_12 = [
+  "Vasanta",
+  "Vasanta",
+  "Grishma",
+  "Grishma",
+  "Varsha",
+  "Varsha",
+  "Sharad",
+  "Sharad",
+  "Hemanta",
+  "Hemanta",
+  "Shishira",
+  "Shishira",
+];
+
+const SAMVATSARA_NAMES_60 = [
+  "Prabhava",
+  "Vibhava",
+  "Shukla",
+  "Pramoda",
+  "Prajapatti",
+  "Angirasa",
+  "Shri Mukha",
+  "Bhava",
+  "Yuva",
+  "Dhatri",
+  "Ishvara",
+  "Bahudhanya",
+  "Pramathi",
+  "Vikrama",
+  "Vrisha",
+  "Chitrabhanu",
+  "Svabhanu",
+  "Tarana",
+  "Parthiva",
+  "Vyaya",
+  "Sarvajeeth",
+  "Sarvadhari",
+  "Virodhi",
+  "Vikriti",
+  "Khara",
+  "Nandana",
+  "Vijaya",
+  "Jaya",
+  "Manmatha",
+  "Durmukhi",
+  "Hevilambi",
+  "Vilambi",
+  "Vikari",
+  "Sharvari",
+  "Plava",
+  "Shubhakruti",
+  "Shobhakruti",
+  "Krodhi",
+  "Vishvavasu",
+  "Parabhava",
+  "Plavanga",
+  "Kilaka",
+  "Saumya",
+  "Sadharana",
+  "Virodhikruthi",
+  "Paridhavi",
+  "Pramadicha",
+  "Ananda",
+  "Rakshasa",
+  "Anala",
+  "Pingala",
+  "Kalayukti",
+  "Siddharthi",
+  "Raudra",
+  "Durmathi",
+  "Dundubhi",
+  "Rudhirodgari",
+  "Raktakshi",
+  "Krodhana",
+  "Akshaya",
+];
+
+const WEEKDAY_LORDS: Record<string, string> = {
+  Sunday: "Sun",
+  Monday: "Moon",
+  Tuesday: "Mars",
+  Wednesday: "Mercury",
+  Thursday: "Jupiter",
+  Friday: "Venus",
+  Saturday: "Saturn",
+};
+
+export const EXTRA_DASHA_SYSTEMS = ["Yogini", "Ashtottari", "Kalachakra", "Narayana"] as const;
+
+const VIMSHOTTARI_LORD_YEARS: Record<string, number> = {
+  Ketu: 7,
+  Venus: 20,
+  Sun: 6,
+  Moon: 10,
+  Mars: 7,
+  Rahu: 18,
+  Jupiter: 16,
+  Saturn: 19,
+  Mercury: 17,
+};
+
+const DASHA_YEAR_DAYS: Record<string, number> = {
+  "MeanSidereal365.256364": 365.256364,
+  "Sidereal365.256363004": 365.256363004,
+  Savana360: 360,
+  "Tropical365.2422": 365.2422,
+  "Lunar354.36707": 354.36707,
+};
+
+function formatEngineLocalDateTime(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function backfillLastVimshottariEnd(timeline: any[], dashaYear?: string): void {
+  if (!Array.isArray(timeline) || timeline.length === 0) return;
+  const last = timeline[timeline.length - 1];
+  if (!last || last.end || last.end_date || !last.start) return;
+  const years = VIMSHOTTARI_LORD_YEARS[last.lord];
+  if (!years) return;
+  const days =
+    DASHA_YEAR_DAYS[String(dashaYear || "")] || DASHA_YEAR_DAYS["MeanSidereal365.256364"];
+  const startMs = Date.parse(String(last.start));
+  if (!Number.isFinite(startMs)) return;
+  last.end = formatEngineLocalDateTime(new Date(startMs + years * days * 86400000));
+}
+
+function houseFromSignName(sign: string | undefined, lagnaSign: string | undefined): number | undefined {
+  const sIdx = FULL_SIGNS_ORDERED.indexOf(expandSignCode(sign || ""));
+  const lIdx = FULL_SIGNS_ORDERED.indexOf(expandSignCode(lagnaSign || ""));
+  if (sIdx < 0 || lIdx < 0) return undefined;
+  return ((sIdx - lIdx + 12) % 12) + 1;
+}
+
+function computeDurationYears(start?: string, end?: string): number | undefined {
+  if (!start || !end) return undefined;
+  const s = Date.parse(start);
+  const e = Date.parse(end);
+  if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return undefined;
+  return Math.round(((e - s) / (365.2425 * 86400000)) * 10) / 10;
+}
+
+function normalizeDashaNode(node: any, fallbackEnd?: any): any {
+  if (!node || typeof node !== "object") return node;
+  const fallback = typeof fallbackEnd === "string" ? fallbackEnd : "";
+  const start = node.start || node.start_date || "";
+  // The Rust pivot emits the final child at each nesting level without an
+  // `end` (it coincides with the parent period's end). Backfill it from the
+  // parent so sub-periods show their real end date instead of "Ongoing".
+  const end = node.end || node.end_date || fallback || "";
+  const out: any = {
+    ...node,
+    lord: expandSignCode(node.lord),
+    start,
+    start_date: start,
+    end,
+    end_date: end,
+  };
+  if (out.duration_years == null) {
+    const dur = computeDurationYears(start, end);
+    if (dur !== undefined) out.duration_years = dur;
+  }
+  if (Array.isArray(node.antardashas)) {
+    out.antardashas = node.antardashas.map((child: any) => normalizeDashaNode(child, end));
+  }
+  if (Array.isArray(node.pratyantardashas)) {
+    out.pratyantardashas = node.pratyantardashas.map((child: any) => normalizeDashaNode(child, end));
+  }
+  return out;
+}
+
+export function normalizeDashaResponse(res: any): any {
+  if (!res || typeof res !== "object") return res;
+  return {
+    ...res,
+    periods: Array.isArray(res.periods)
+      ? res.periods.map((p: any) => normalizeDashaNode(p))
+      : res.periods,
+  };
+}
+
+function computeCharaKarakas(planetaryTable: any[]): Record<string, string> {
+  const codes = ["AK", "AmK", "BK", "MK", "PiK", "PK", "GK", "DK"];
+  const planets = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu"];
+  const rows: Array<{ name: string; value: number; order: number }> = [];
+  for (let i = 0; i < planets.length; i++) {
+    const name = planets[i];
+    const p = planetaryTable.find((row) => row?.name === name);
+    if (!p) continue;
+    let deg =
+      typeof p.sign_degree === "number"
+        ? p.sign_degree
+        : typeof p.full_degree === "number"
+          ? ((p.full_degree % 30) + 30) % 30
+          : 0;
+    if (name === "Rahu") deg = 30 - deg;
+    rows.push({ name, value: deg, order: i });
+  }
+  rows.sort((a, b) => b.value - a.value || a.order - b.order);
+  const map: Record<string, string> = {};
+  rows.forEach((row, idx) => {
+    if (codes[idx]) map[row.name] = codes[idx];
+  });
+  return map;
+}
+
+function normalizeJaimini(raw: any, planetaryTable: any[]): any {
+  const j = raw.jaimini && typeof raw.jaimini === "object" ? raw.jaimini : {};
+  const arudhas: Record<string, any> = {};
+  for (const [key, val] of Object.entries<any>(j.arudhas || {})) {
+    arudhas[key] = { ...val, sign: expandSignCode(val?.sign || "") };
+  }
+  const special: Record<string, any> = {};
+  for (const [key, val] of Object.entries<any>(j.special_lagnas || {})) {
+    special[key] = { ...val, sign: expandSignCode(val?.sign || "") };
+  }
+  const lagnaSign = expandSignCode(raw.ascendant?.sign || "");
+  const d9LagnaSign = expandSignCode(
+    raw.divisional_charts?.D9?.lagna?.sign ||
+      raw.divisional_charts?.D9?.house_1?.sign ||
+      "",
+  );
+  const chara = computeCharaKarakas(planetaryTable);
+  for (const p of planetaryTable) {
+    if (p?.name && chara[p.name]) p.chara_karaka = chara[p.name];
+  }
+  const alSource = arudhas.A1 || special.AL || j.arudha_lagna || {};
+  const ulSource = arudhas.A12 || special.UL || j.upapada_lagna || {};
+  const kSign = expandSignCode(j.karakamsa?.sign || j.karakamsha_lagna?.sign || "");
+  const alSign = expandSignCode(alSource?.sign || "");
+  const ulSign = expandSignCode(ulSource?.sign || "");
+  return {
+    ...j,
+    arudhas,
+    special_lagnas: special,
+    chara_karakas: chara,
+    arudha_lagna: {
+      ...alSource,
+      sign: alSign,
+      house:
+        alSource?.house ??
+        alSource?.house_from_lagna ??
+        houseFromSignName(alSign, lagnaSign),
+    },
+    upapada_lagna: {
+      ...ulSource,
+      sign: ulSign,
+      house:
+        ulSource?.house ??
+        ulSource?.house_from_lagna ??
+        houseFromSignName(ulSign, lagnaSign),
+    },
+    karakamsha_lagna: {
+      ...j.karakamsa,
+      sign: kSign,
+      house: houseFromSignName(kSign, d9LagnaSign || lagnaSign),
+    },
+  };
+}
+
+function normalizeAshtakavarga(ash: any): any {
+  if (!ash || typeof ash !== "object") return ash;
+  const convert = (m: any) => {
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries<any>(m || {})) {
+      out[expandSignCode(k)] = Number(v);
+    }
+    return out;
+  };
+  const sav = convert(ash.sav);
+  const bav: Record<string, Record<string, number>> = {};
+  for (const [planet, row] of Object.entries<any>(ash.bav || {})) {
+    bav[planet] = convert(row);
+  }
+  const sodhita_bav: Record<string, Record<string, number>> = {};
+  for (const [planet, row] of Object.entries<any>(ash.sodhita_bav || {})) {
+    sodhita_bav[planet] = convert(row);
+  }
+  const sarvashtakavarga = FULL_SIGNS_ORDERED.map((sign) => Number(sav[sign] ?? 0));
+  return {
+    ...ash,
+    bav,
+    sav,
+    sodhita_bav,
+    sarvashtakavarga,
+    sav_total: ash.sav_total ?? sarvashtakavarga.reduce((a, b) => a + b, 0),
+  };
+}
+
+function normalizeSphutas(rawS: any): any {
+  const inner =
+    rawS && typeof rawS === "object" && rawS.sphutas && typeof rawS.sphutas === "object"
+      ? rawS.sphutas
+      : rawS;
+  const out: Record<string, any> = {};
+  for (const [name, v] of Object.entries<any>(inner || {})) {
+    if (!v || typeof v !== "object" || typeof v.sign !== "string") continue;
+    out[name] = { ...v, sign: expandSignCode(v.sign) };
+  }
+  return out;
+}
+
+function normalizeUpagrahas(rawUp: any, planetaryTable: any[], ascSign: string): any {
+  const out: Record<string, any> = {};
+  for (const [name, v] of Object.entries<any>(rawUp || {})) {
+    if (!v || typeof v !== "object") continue;
+    out[name] = { ...v, sign: expandSignCode(v.sign || "") };
+  }
+  const makePoint = (longitude: number, source: string, lagnaSign: string) => {
+    const lon = ((longitude % 360) + 360) % 360;
+    const sIdx = Math.floor(lon / 30) % 12;
+    const deg = lon % 30;
+    const nakIdx = Math.floor((lon * 27) / 360) % 27;
+    const pada = Math.floor(((lon * 108) / 360) % 4) + 1;
+    return {
+      sign: FULL_SIGNS_ORDERED[sIdx],
+      sign_degree: Math.round(deg * 1e6) / 1e6,
+      longitude_deg: Math.round(lon * 1e6) / 1e6,
+      nakshatra: NAKSHATRA_NAMES_27[nakIdx],
+      nakshatra_pada: pada,
+      house: houseFromSignName(FULL_SIGNS_ORDERED[sIdx], lagnaSign),
+      source,
+    };
+  };
+  // The Rust chart aggregate emits Gulika/Maandi; add the five Sun-derived
+  // upagrahas using the same formulas as jyotish-sphuta::solar_upagraha_longitudes.
+  const sun = planetaryTable.find((p) => p?.name === "Sun");
+  if (sun && typeof sun.full_degree === "number") {
+    const sunLon = ((sun.full_degree % 360) + 360) % 360;
+    const dhuma = (sunLon + 133 + 20 / 60) % 360;
+    const vyatipaata = (360 - dhuma) % 360;
+    const parivesha = (vyatipaata + 180) % 360;
+    const indrachaapa = (360 - parivesha) % 360;
+    const upaketu = (sunLon - 30 + 360) % 360;
+    const solarPoints: Array<[string, number]> = [
+      ["Dhuma", dhuma],
+      ["Vyatipaata", vyatipaata],
+      ["Parivesha", parivesha],
+      ["Indrachaapa", indrachaapa],
+      ["Upaketu", upaketu],
+    ];
+    for (const [name, lon] of solarPoints) {
+      if (!out[name]) out[name] = makePoint(lon, "Derived (Sun)", ascSign);
+    }
+  }
+  return out;
+}
+
+function normalizeDoshas(rawD: any): any {
+  if (!rawD || typeof rawD !== "object") return rawD;
+  if (rawD.doshas && typeof rawD.doshas === "object") {
+    const d = rawD.doshas;
+    const manglikArr = Array.isArray(d.manglik) ? d.manglik : [Boolean(d.manglik), false];
+    const pitruArr = Array.isArray(d.pitru_dosha)
+      ? d.pitru_dosha
+      : [Boolean(d.pitru_dosha)];
+    const guruArr = Array.isArray(d.guru_chandala)
+      ? d.guru_chandala
+      : [Boolean(d.guru_chandala), false];
+    return {
+      ...rawD,
+      kala_sarpa: { has_dosha: Boolean(d.kala_sarpa) },
+      manglik_lagna: {
+        has_dosha: Boolean(manglikArr[0]),
+        has_exceptions: Boolean(manglikArr[1]),
+        exception_houses: manglikArr[2] || [],
+      },
+      manglik_moon: {
+        has_dosha: Boolean(manglikArr[0]),
+        has_exceptions: Boolean(manglikArr[1]),
+        exception_houses: manglikArr[2] || [],
+      },
+      manglik_venus: {
+        has_dosha: Boolean(manglikArr[0]),
+        has_exceptions: Boolean(manglikArr[1]),
+        exception_houses: manglikArr[2] || [],
+      },
+      pitru: { has_dosha: Boolean(pitruArr[0]), condition_indices: pitruArr[1] || [] },
+      guru_chandala: {
+        has_dosha: Boolean(guruArr[0]),
+        jupiter_stronger: Boolean(guruArr[1]),
+      },
+      ganda_moola: { has_dosha: Boolean(d.ganda_moola) },
+      kalathra_lagna: Boolean(d.kalathra),
+      kalathra_moon: Boolean(d.kalathra),
+      ghata: Boolean(d.ghata),
+      shrapit: Boolean(d.shrapit),
+    };
+  }
+  return rawD;
+}
+
+function normalizeArgala(res: any): any {
+  if (!res || typeof res !== "object") return res;
+  if (res.house_argalas && typeof res.house_argalas === "object") return res;
+  if (!Array.isArray(res.houses)) return res;
+  const slotLabels = ["2nd", "4th", "5th", "11th"];
+  const virodhaSlots = ["12th", "10th", "9th", "3rd"];
+  const house_argalas: Record<string, any> = {};
+  for (const h of res.houses) {
+    const argalaSlots = h.argala && typeof h.argala === "object" ? h.argala : {};
+    const virodhaSlotsObj =
+      h.virodhargala && typeof h.virodhargala === "object" ? h.virodhargala : {};
+    const argala_contributors: any[] = [];
+    for (const slot of slotLabels) {
+      const slotNum = parseInt(slot, 10);
+      for (const planet_name of argalaSlots[slot] || []) {
+        argala_contributors.push({ planet_name, argala_house: slotNum });
+      }
+    }
+    const virodhargala_contributors: any[] = [];
+    for (const slot of virodhaSlots) {
+      const slotNum = parseInt(slot, 10);
+      for (const planet_name of virodhaSlotsObj[slot] || []) {
+        virodhargala_contributors.push({ planet_name, argala_house: slotNum });
+      }
+    }
+    const aCount = argala_contributors.length;
+    const vCount = virodhargala_contributors.length;
+    const net_argala_status =
+      aCount === 0 && vCount === 0
+        ? "Neutral"
+        : aCount > vCount
+          ? "Active"
+          : vCount > aCount
+            ? "Obstructed"
+            : "Balanced";
+    house_argalas[String(h.house)] = {
+      house: h.house,
+      sign: expandSignCode(h.sign || ""),
+      argala_contributors,
+      virodhargala_contributors,
+      net_argala_status,
+      argala_slots: argalaSlots,
+      virodhargala_slots: virodhaSlotsObj,
+    };
+  }
+  return { ...res, house_argalas };
+}
+
+function deriveAspects(planetaryTable: any[]): any {
+  const drishtiOffsets: Record<string, number[]> = {
+    Sun: [7],
+    Moon: [7],
+    Mercury: [7],
+    Venus: [7],
+    Mars: [4, 7, 8],
+    Jupiter: [5, 7, 9],
+    Saturn: [3, 7, 10],
+    Rahu: [5, 7, 9],
+    Ketu: [5, 7, 9],
+  };
+  const graha_drishti: Record<string, any> = {};
+  for (const p of planetaryTable) {
+    const house = Number(p?.house);
+    if (!house) continue;
+    const aspected_houses = (drishtiOffsets[p.name] || [7]).map(
+      (offset) => ((house - 1 + offset - 1) % 12) + 1,
+    );
+    const aspected_planets = planetaryTable
+      .filter((q) => q.name !== p.name && aspected_houses.includes(Number(q.house)))
+      .map((q) => q.name);
+    graha_drishti[p.name] = { aspected_houses, aspected_planets };
+  }
+  const rasi_drishti: Record<string, any> = {};
+  for (let s = 0; s < 12; s++) {
+    const targets: number[] = [];
+    for (let t = 0; t < 12; t++) {
+      if (t === s) continue;
+      const adjacent = (s + 1) % 12 === t;
+      if (adjacent) continue;
+      if (
+        (s % 3 === 0 && t % 3 === 1) ||
+        (s % 3 === 1 && t % 3 === 2) ||
+        (s % 3 === 2 && t % 3 === 0)
+      ) {
+        targets.push(t);
+      }
+    }
+    const signName = FULL_SIGNS_ORDERED[s];
+    const aspected_signs = targets.map((idx) => FULL_SIGNS_ORDERED[idx]);
+    const aspected_planets = planetaryTable
+      .filter((p) => aspected_signs.includes(p.sign))
+      .map((p) => p.name);
+    rasi_drishti[signName] = { aspected_signs, aspected_planets };
+  }
+  return { graha_drishti, rasi_drishti };
+}
+
 function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
   if (!raw || typeof raw !== "object") return raw;
   if (raw.ascendant?.sign) {
@@ -395,16 +968,36 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     const d9Planets = Array.isArray(raw.divisional_charts?.D9?.planets)
       ? raw.divisional_charts.D9.planets
       : [];
+    const DIGNITY_LABELS: Record<string, string> = {
+      exalted: "Exalted",
+      debilitated: "Debilitated",
+      moolatrikona: "Moolatrikona",
+      own: "Own Sign",
+      friend: "Friend",
+      enemy: "Enemy",
+      neutral: "Neutral",
+      "own sign": "Own Sign",
+      "moola trikona": "Moolatrikona",
+    };
     raw.planetary_table = raw.planetary_table.map((p: any) => {
       const d9Match = d9Planets.find((x: any) => x.name === p.name);
-      const deg = p.longitude_deg ?? p.degree ?? 0;
+      const fullDegree = Number(p.full_degree ?? p.longitude_deg ?? p.degree ?? 0);
+      const signDegree = Number(
+        p.sign_degree ?? (((fullDegree % 30) + 30) % 30),
+      );
+      const nakIdx = NAKSHATRA_NAMES_27.indexOf(String(p.nakshatra || ""));
+      const dignityRaw = typeof p.dignity === "string" ? p.dignity.trim().toLowerCase() : "";
       return {
         ...p,
         sign: expandSignCode(p.sign),
         navamsa_sign: expandSignCode(p.navamsa_sign || d9Match?.sign || ""),
         pada: p.nakshatra_pada ?? p.pada ?? 1,
-        deg_in_sign: p.sign_degree ?? (typeof deg === "number" ? deg % 30 : 0),
-        full_degree: deg,
+        nakshatra_lord:
+          p.nakshatra_lord || (nakIdx >= 0 ? NAKSHATRA_LORDS_9[nakIdx % 9] : undefined),
+        dignity: DIGNITY_LABELS[dignityRaw] || p.dignity || "Neutral",
+        deg_in_sign: signDegree,
+        sign_degree: signDegree,
+        full_degree: fullDegree,
       };
     });
   }
@@ -448,24 +1041,78 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     if (!p.paksha && p.tithi?.paksha) {
       p.paksha = p.tithi.paksha;
     }
-    if (!p.masa && p.lunar_month?.name) {
-      p.masa = p.lunar_month.name;
+    if (!p.vara_lord && p.vara && WEEKDAY_LORDS[String(p.vara)]) {
+      p.vara_lord = WEEKDAY_LORDS[String(p.vara)];
+    }
+    if (Array.isArray(raw.planetary_table)) {
+      const sunRow = raw.planetary_table.find((x: any) => x?.name === "Sun");
+      const moonRow = raw.planetary_table.find((x: any) => x?.name === "Moon");
+      const sunLon = Number(sunRow?.full_degree);
+      const moonLon = Number(moonRow?.full_degree);
+      if (Number.isFinite(sunLon) && Number.isFinite(moonLon)) {
+        const diff = (((moonLon - sunLon) % 360) + 360) % 360;
+        const sum = (((sunLon + moonLon) % 360) + 360) % 360;
+        const nakWidth = 360 / 27;
+        if (p.tithi && p.tithi.progress == null) {
+          p.tithi.progress = (diff % 12) / 12;
+        }
+        if (p.nakshatra && p.nakshatra.progress == null) {
+          const mLon = ((moonLon % 360) + 360) % 360;
+          p.nakshatra.progress = (mLon % nakWidth) / nakWidth;
+        }
+        if (p.yoga && p.yoga.progress == null) {
+          p.yoga.progress = (sum % nakWidth) / nakWidth;
+        }
+        if (p.karana && p.karana.progress == null) {
+          p.karana.progress = (diff % 6) / 6;
+        }
+      }
+    }
+    if (!p.nakshatra_lord && p.nakshatra?.index != null) {
+      const nkIdx = Number(p.nakshatra.index);
+      if (Number.isFinite(nkIdx) && nkIdx >= 1) {
+        p.nakshatra_lord = NAKSHATRA_LORDS_9[(Math.trunc(nkIdx) - 1) % 9];
+      }
+    }
+    let masaBaseIdx = -1;
+    if (p.lunar_month && typeof p.lunar_month === "object") {
+      if (typeof p.lunar_month.name === "string" && p.lunar_month.name) {
+        p.masa_base = p.lunar_month.name;
+        p.masa_adhika = Boolean(p.lunar_month.adhika_maasa);
+        p.adhika_maasa = Boolean(p.lunar_month.adhika_maasa);
+        p.nija_maasa = Boolean(p.lunar_month.nija_maasa);
+        masaBaseIdx = MASA_NAMES_12.indexOf(p.lunar_month.name);
+      } else if (Number.isFinite(Number(p.lunar_month.index))) {
+        // Rust engine index convention: 1..=12 = Chaitra..Phalguna, 0 wraps to Phalguna.
+        const mi = ((Math.trunc(Number(p.lunar_month.index)) - 1) % 12 + 12) % 12;
+        masaBaseIdx = mi;
+        p.masa_base = MASA_NAMES_12[mi];
+        p.masa_adhika = Boolean(p.lunar_month.adhika_maasa);
+        p.adhika_maasa = Boolean(p.lunar_month.adhika_maasa);
+        p.nija_maasa = Boolean(p.lunar_month.nija_maasa);
+      }
+    }
+    if (!p.masa && p.masa_base) {
+      p.masa = p.masa_adhika ? `Adhika ${p.masa_base}` : p.masa_base;
+    }
+    if (!p.masa_amanta && p.masa_base) {
+      p.masa_amanta = p.masa_base;
+    }
+    if (!p.ritu && masaBaseIdx >= 0) {
+      p.ritu = RITU_BY_MASA_12[masaBaseIdx];
+    }
+    if (!p.ayana && Array.isArray(raw.planetary_table)) {
+      const sun = raw.planetary_table.find((x: any) => x?.name === "Sun");
+      const sunSignIdx = FULL_SIGNS_ORDERED.indexOf(sun?.sign || "");
+      if (sunSignIdx >= 0) {
+        p.ayana = [9, 10, 11, 0, 1, 2].includes(sunSignIdx) ? "Uttarayana" : "Dakshinayana";
+      }
     }
     if (!p.samvatsara_name && p.samvatsara != null) {
-      const SAMVATSARA_60 = [
-        "Prabhava", "Vibhava", "Shukla", "Pramodoota", "Prajothpatti", "Angirasa",
-        "Shrimukha", "Bhava", "Yuva", "Dhata", "Ishvara", "Bahudhanya",
-        "Pramadi", "Vikrama", "Vrisha", "Chitrabhanu", "Svabhanu", "Tarana",
-        "Parthiva", "Vyaya", "Sarvajit", "Sarvadhari", "Virodhi", "Vikriti",
-        "Khara", "Nandana", "Vijaya", "Jaya", "Manmatha", "Durmukhi",
-        "Hevilambi", "Vilambi", "Vikari", "Sharvari", "Plava", "Shubhakrit",
-        "Shobhakrit", "Krodhi", "Vishvavasu", "Parabhava", "Plavanga", "Kilaka",
-        "Saumya", "Sadharana", "Virodhikrit", "Paridhavi", "Pramadicha", "Ananda",
-        "Rakshasa", "Nala", "Pingala", "Kalayukti", "Siddharthi", "Raudra",
-        "Durmati", "Dundubhi", "Rudhirodgari", "Raktakshi", "Krodhana", "Akshaya",
-      ];
-      if (typeof p.samvatsara === "number") {
-        p.samvatsara_name = SAMVATSARA_60[((Math.round(p.samvatsara) - 1) % 60 + 60) % 60];
+      const rawIndex = p.samvatsara_index != null ? Number(p.samvatsara_index) : Number(p.samvatsara);
+      if (Number.isFinite(rawIndex)) {
+        p.samvatsara_name =
+          SAMVATSARA_NAMES_60[((Math.trunc(rawIndex) % 60) + 60) % 60];
       } else {
         p.samvatsara_name = String(p.samvatsara);
       }
@@ -506,9 +1153,6 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
       p.horas_day = mapHora(p.shubha_hora.slice(0, 12), 0);
       p.horas_night = mapHora(p.shubha_hora.slice(12, 24), 12);
     }
-    if (!p.masa_amanta && p.lunar_month?.name) {
-      p.masa_amanta = p.lunar_month.name;
-    }
     const fmtPair = (arr: any) =>
       Array.isArray(arr) && arr.length >= 2
         ? `${String(arr[0]).slice(0, 5)} - ${String(arr[1]).slice(0, 5)}`
@@ -546,23 +1190,20 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     }));
   }
   if (Array.isArray(raw.vimshottari_timeline)) {
-    const normDasha = (node: any): any => {
-      if (!node || typeof node !== "object") return node;
-      const start = node.start || node.start_date || "";
-      const end = node.end || node.end_date || "";
-      return {
-        ...node,
-        start,
-        start_date: start,
-        end,
-        end_date: end,
-        antardashas: Array.isArray(node.antardashas) ? node.antardashas.map(normDasha) : undefined,
-        pratyantardashas: Array.isArray(node.pratyantardashas)
-          ? node.pratyantardashas.map(normDasha)
-          : undefined,
-      };
-    };
-    raw.vimshottari_timeline = raw.vimshottari_timeline.map(normDasha);
+    // The engine omits the final Mahadasha's end date; derive it from the
+    // standard Vimshottari lord years so its sub-periods also get closed.
+    backfillLastVimshottariEnd(raw.vimshottari_timeline, raw.profile?.dasha_year);
+    raw.vimshottari_timeline = raw.vimshottari_timeline.map((node: any) =>
+      normalizeDashaNode(node),
+    );
+  }
+  if (!raw.bhava_bala && Array.isArray(raw.strength?.bhava_bala)) {
+    raw.bhava_bala = raw.strength.bhava_bala.map((b: any) =>
+      Math.round(Number(b?.total_shashtiamsa ?? b?.rupas ?? 0)),
+    );
+  }
+  if (Array.isArray(raw.strength?.bhava_bala)) {
+    raw.bhava_bala_detail = raw.strength.bhava_bala;
   }
   if (!raw.shadbala && raw.strength?.shadbala && typeof raw.strength.shadbala === "object") {
     const planet_balas: Record<string, any> = {};
@@ -574,12 +1215,73 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     }
     raw.shadbala = { planet_balas };
   }
+  raw.doshas = normalizeDoshas(raw.doshas);
+  if (raw.chara_dasha?.periods && Array.isArray(raw.chara_dasha.periods)) {
+    raw.chara_dasha.periods = raw.chara_dasha.periods.map((p: any) => {
+      const normalized = normalizeDashaNode(p);
+      const sign = expandSignCode(p.sign || p.lord || normalized.lord || "");
+      return {
+        ...normalized,
+        sign,
+        start: normalized.start,
+        start_date: normalized.start,
+        end: normalized.end,
+        end_date: normalized.end,
+      };
+    });
+  }
+  if (raw.jaimini && typeof raw.jaimini === "object") {
+    raw.jaimini = normalizeJaimini(raw, raw.planetary_table || []);
+  }
+  if (raw.ashtakavarga && typeof raw.ashtakavarga === "object") {
+    raw.ashtakavarga = normalizeAshtakavarga(raw.ashtakavarga);
+  }
+  if (raw.sphutas && typeof raw.sphutas === "object") {
+    raw.sphutas_meta = {
+      skipped: raw.sphutas.skipped,
+      gulika_source: raw.sphutas.gulika_source,
+      note: raw.sphutas.note,
+    };
+    raw.sphutas = normalizeSphutas(raw.sphutas);
+  }
+  raw.upagrahas = normalizeUpagrahas(
+    raw.upagrahas,
+    raw.planetary_table || [],
+    raw.ascendant?.sign || "",
+  );
+  if (raw.argala) {
+    raw.argala = normalizeArgala(raw.argala);
+  }
+  if (!raw.aspects) {
+    raw.aspects = deriveAspects(raw.planetary_table || []);
+  }
+  if (raw.bhava_chalit?.houses && Array.isArray(raw.bhava_chalit.houses)) {
+    raw.bhava_chalit.houses = raw.bhava_chalit.houses.map((h: any) => ({
+      ...h,
+      begin: h.begin ? { ...h.begin, sign: expandSignCode(h.begin.sign) } : h.begin,
+      madhya: h.madhya ? { ...h.madhya, sign: expandSignCode(h.madhya.sign) } : h.madhya,
+      end: h.end ? { ...h.end, sign: expandSignCode(h.end.sign) } : h.end,
+    }));
+  }
+  if (raw.additional_dashas && typeof raw.additional_dashas === "object") {
+    const normalizedExtra: Record<string, any> = {};
+    for (const [sys, res] of Object.entries<any>(raw.additional_dashas)) {
+      normalizedExtra[sys] = normalizeDashaResponse(res);
+    }
+    raw.additional_dashas = normalizedExtra;
+  }
   raw.city = birth.city || raw.location?.city || "";
   raw.latitude = Number(birth.lat);
   raw.longitude = Number(birth.lon);
   raw.timezone = tz;
   raw.birth_date = birth.date;
   raw.birth_time = birth.time;
+  if (raw.profile && typeof raw.profile === "object") {
+    raw.profile = {
+      ...raw.profile,
+      ...(birth.profile || {}),
+    };
+  }
   return raw;
 }
 
@@ -829,6 +1531,81 @@ function calculateSwissSunriseSunset(
 /**
  * Compute Vedic Chart in the browser using WASM
  */
+function toEngineDate(dateStr: string): string {
+  const clean = String(dateStr || "").trim();
+  if (!clean) return clean;
+  const ymd = clean.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (ymd) {
+    return `${ymd[3].padStart(2, "0")}/${ymd[2].padStart(2, "0")}/${ymd[1]}`;
+  }
+  const dmy = clean.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmy) {
+    return `${dmy[1].padStart(2, "0")}/${dmy[2].padStart(2, "0")}/${dmy[3]}`;
+  }
+  return clean;
+}
+
+const DEFAULT_ENGINE_PROFILE = {
+  ayanamsa: "Lahiri",
+  node_type: "Mean",
+  house_system: "WholeSign",
+  dasha_year: "MeanSidereal365.256364",
+  dasha_start: "birth",
+  d2_method: 2,
+};
+
+function buildEngineReq(date: string, time: string, city: string, lat: number, lon: number, tz: number, profile: any) {
+  return {
+    birth_data: {
+      date: toEngineDate(date),
+      time: String(time || "12:00"),
+      city: city || "Custom",
+      lat,
+      lon,
+      timezone_offset_hours: tz,
+    },
+    profile,
+  };
+}
+
+function computeCurrentSadeSati(engine: any, req: any, tz: number): any | undefined {
+  try {
+    const nowMs = Date.now() + tz * 3600 * 1000;
+    const d = new Date(nowMs);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const dd = `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+    const tt = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+    const tr = JSON.parse(
+      engine.transits(JSON.stringify({ ...req, transit_date: dd, transit_time: tt })),
+    );
+    const saturn = Array.isArray(tr?.transit_planets)
+      ? tr.transit_planets.find((p: any) => p?.name === "Saturn")
+      : undefined;
+    const moonSign = expandSignCode(tr?.natal_moon_sign || "");
+    const saturnSign = expandSignCode(tr?.sade_sati?.saturn_sign || saturn?.sign || "");
+    if (tr?.sade_sati?.is_active) {
+      return {
+        ...tr.sade_sati,
+        active: true,
+        saturn_sign: saturnSign,
+        moon_sign: expandSignCode(tr.sade_sati.moon_sign || moonSign),
+        description: `Saturn is transiting ${saturnSign} relative to natal Moon ${expandSignCode(tr.sade_sati.moon_sign || moonSign)} (${tr.sade_sati.phase || "Sade Sati"}).`,
+      };
+    }
+    return {
+      is_active: false,
+      active: false,
+      phase: null,
+      saturn_sign: saturnSign,
+      moon_sign: moonSign,
+      description:
+        "Saturn is transiting in a supportive house relative to your natal Moon sign, indicating no active Sade Sati challenges currently.",
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function computeClientChart(data: any): Promise<any> {
   if (typeof data?.date !== "string" || typeof data?.time !== "string") {
     throw new Error("Invalid date/time input.");
@@ -840,27 +1617,150 @@ export async function computeClientChart(data: any): Promise<any> {
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error("Invalid longitude.");
   if (!Number.isFinite(tz) || tz < -24 || tz > 24) throw new Error("Invalid timezone offset.");
 
-  const profile = data.profile || {
-    ayanamsa: "Lahiri",
-    node_type: "Mean",
-    house_system: "WholeSign",
-    dasha_year: "MeanSidereal365.256364",
-    dasha_start: "birth",
+  const profile = {
+    ...DEFAULT_ENGINE_PROFILE,
+    ...(data.profile && typeof data.profile === "object" ? data.profile : {}),
   };
   const engine = await getWasmEngine(profile.ayanamsa, profile.node_type);
-  const req = {
-    birth_data: {
-      date: data.date,
-      time: data.time,
-      city: data.city || "Custom",
-      lat,
-      lon,
-      timezone_offset_hours: tz,
-    },
+  const req = buildEngineReq(data.date, data.time, data.city || "Custom", lat, lon, tz, profile);
+  const raw = JSON.parse(engine.chartComplete(JSON.stringify(req)));
+
+  // D2 Hora method option: chartComplete defaults to traditional Parashara
+  // Le/Cn (method 2); method 1 is Uma Shambhu parivritti.
+  if (Number(profile.d2_method) === 1) {
+    try {
+      const d2Res = JSON.parse(
+        engine.chartVarga(JSON.stringify({ ...req, division: "D2", chart_method: 1 })),
+      );
+      if (raw.divisional_charts) {
+        raw.divisional_charts.D2 = d2Res?.chart ?? d2Res;
+      }
+    } catch {}
+  }
+
+  // Argala is not part of chartComplete — fetch it from the same engine.
+  try {
+    const argalaRes = JSON.parse(engine.dispatch("chart/argala", JSON.stringify(req)));
+    if (argalaRes) raw.argala = argalaRes;
+  } catch {}
+
+  // Longevity classification (Ayurdaya) — calculation data only.
+  try {
+    const longevity = JSON.parse(engine.dispatch("chart/longevity", JSON.stringify(req)));
+    if (longevity) raw.longevity = longevity;
+  } catch {}
+
+  // Additional graha/rasi dasha systems exposed by the Rust engine.
+  try {
+    const extra: Record<string, any> = {};
+    for (const system of EXTRA_DASHA_SYSTEMS) {
+      try {
+        const res = JSON.parse(
+          engine.dasha(JSON.stringify({ ...req, system, level: 2 })),
+        );
+        extra[system] = normalizeDashaResponse(res);
+      } catch {
+        // A single unsupported dasha system should not break chart creation.
+      }
+    }
+    if (Object.keys(extra).length > 0) raw.additional_dashas = extra;
+  } catch {}
+
+  // Sade Sati snapshot from current transits.
+  const sadeSati = computeCurrentSadeSati(engine, req, tz);
+  if (sadeSati) raw.sade_sati = sadeSati;
+
+  const normalizedBirth = {
+    ...data,
+    date: toEngineDate(data.date),
     profile,
   };
-  const raw = JSON.parse(engine.chartComplete(JSON.stringify(req)));
-  return normalizeChartForWeb(raw, data, tz);
+  return normalizeChartForWeb(raw, normalizedBirth, tz);
+}
+
+export async function computeClientExtraDasha(
+  birthData: any,
+  profile: any,
+  system: string,
+): Promise<any> {
+  const prof = {
+    ...DEFAULT_ENGINE_PROFILE,
+    ...(profile && typeof profile === "object" ? profile : {}),
+  };
+  const engine = await getWasmEngine(prof.ayanamsa, prof.node_type);
+  const lat = Number(birthData.lat ?? birthData.location?.lat);
+  const lon = Number(birthData.lon ?? birthData.location?.lon);
+  const tz = Number(
+    birthData.timezone ??
+      birthData.timezone_offset_hours ??
+      birthData.location?.tz ??
+      5.5,
+  );
+  const req = {
+    ...buildEngineReq(
+      birthData.date,
+      birthData.time,
+      birthData.city || birthData.location?.city || "Custom",
+      lat,
+      lon,
+      tz,
+      prof,
+    ),
+    system,
+    level: 2,
+  };
+  return normalizeDashaResponse(JSON.parse(engine.dasha(JSON.stringify(req))));
+}
+
+export async function computeClientTajaka(
+  birthData: any,
+  profile: any,
+  targetYear: number,
+): Promise<any> {
+  const prof = {
+    ...DEFAULT_ENGINE_PROFILE,
+    ...(profile && typeof profile === "object" ? profile : {}),
+  };
+  const engine = await getWasmEngine(prof.ayanamsa, prof.node_type);
+  const lat = Number(birthData.lat ?? birthData.location?.lat);
+  const lon = Number(birthData.lon ?? birthData.location?.lon);
+  const tz = Number(
+    birthData.timezone ??
+      birthData.timezone_offset_hours ??
+      birthData.location?.tz ??
+      5.5,
+  );
+  const req = {
+    ...buildEngineReq(
+      birthData.date,
+      birthData.time,
+      birthData.city || birthData.location?.city || "Custom",
+      lat,
+      lon,
+      tz,
+      prof,
+    ),
+    target_year: Math.trunc(Number(targetYear)),
+  };
+  const raw = JSON.parse(engine.dispatch("chart/tajaka", JSON.stringify(req)));
+  if (raw && typeof raw === "object") {
+    if (raw.annual_lagna?.sign) raw.annual_lagna.sign = expandSignCode(raw.annual_lagna.sign);
+    if (raw.muntha?.sign) raw.muntha.sign = expandSignCode(raw.muntha.sign);
+    if (Array.isArray(raw.planets)) {
+      raw.planets = raw.planets.map((p: any) => ({
+        ...p,
+        sign: expandSignCode(p.sign),
+      }));
+    }
+    if (raw.sahams && typeof raw.sahams === "object") {
+      const sahams: Record<string, any> = {};
+      for (const [key, val] of Object.entries<any>(raw.sahams)) {
+        sahams[key] = { ...val, sign: expandSignCode(val?.sign || "") };
+      }
+      raw.sahams = sahams;
+    }
+  }
+  return raw;
 }
 
 export async function computeClientCompatibility(payload: any): Promise<any> {
@@ -1543,16 +2443,17 @@ export async function computeClientTransits(payload: {
   natal_ascendant_degree?: number;
   natal_moon_sign?: string;
 }): Promise<any> {
-  const profile = payload.birth_data.profile || {
+  const profile = {
     ayanamsa: "Lahiri",
     node_type: "Mean",
     house_system: "WholeSign",
+    ...(payload.birth_data.profile || {}),
   };
   const engine = await getWasmEngine(profile.ayanamsa, profile.node_type);
   const tz = Number(payload.birth_data.timezone ?? 5.5);
   const req = {
     birth_data: {
-      date: payload.birth_data.date,
+      date: toEngineDate(payload.birth_data.date),
       time: payload.birth_data.time,
       city: payload.birth_data.city || "Custom",
       lat: Number(payload.birth_data.lat),
@@ -1560,7 +2461,7 @@ export async function computeClientTransits(payload: {
       timezone_offset_hours: tz,
     },
     profile,
-    transit_date: payload.transit_date,
+    transit_date: toEngineDate(payload.transit_date),
     transit_time: payload.transit_time,
   };
   const res = JSON.parse(engine.transits(JSON.stringify(req)));
@@ -1568,7 +2469,70 @@ export async function computeClientTransits(payload: {
     res.transit_planets = res.transit_planets.map((p: any) => ({
       ...p,
       sign: expandSignCode(p.sign),
+      transit_house_from_lagna: Number(p.house_from_lagna ?? p.transit_house_from_lagna ?? 1),
+      transit_house_from_moon: Number(p.house_from_moon ?? p.transit_house_from_moon ?? 1),
     }));
+  }
+
+  // The AI chat router only knows natal Lagna degree + Moon sign (privacy
+  // sanitization strips birth time/place). Recompute the transit houses and
+  // Sade Sati from those natal references when supplied.
+  const ascDeg = Number(payload.natal_ascendant_degree);
+  const hasAscOverride = Number.isFinite(ascDeg);
+  const moonOverride = payload.natal_moon_sign
+    ? expandSignCode(String(payload.natal_moon_sign))
+    : "";
+  if (hasAscOverride || moonOverride) {
+    const lagnaNormalized = hasAscOverride
+      ? FULL_SIGNS_ORDERED[Math.floor((((ascDeg % 360) + 360) % 360) / 30) % 12]
+      : expandSignCode(res.natal_lagna_sign || "");
+    const moonNormalized = moonOverride || expandSignCode(res.natal_moon_sign || "");
+    const lIdx = FULL_SIGNS_ORDERED.indexOf(lagnaNormalized);
+    const mIdx = FULL_SIGNS_ORDERED.indexOf(moonNormalized);
+    if (hasAscOverride && lIdx >= 0) res.natal_lagna_sign = lagnaNormalized;
+    if (mIdx >= 0) res.natal_moon_sign = moonNormalized;
+    if (Array.isArray(res.transit_planets)) {
+      res.transit_planets = res.transit_planets.map((p: any) => {
+        const pIdx = FULL_SIGNS_ORDERED.indexOf(expandSignCode(p.sign || ""));
+        const fromSignIdx = (base: number) =>
+          pIdx >= 0 && base >= 0 ? ((pIdx - base + 12) % 12) + 1 : undefined;
+        const fromLagna = hasAscOverride ? fromSignIdx(lIdx) : p.house_from_lagna;
+        const fromMoon = moonOverride ? fromSignIdx(mIdx) : p.house_from_moon;
+        return {
+          ...p,
+          house_from_lagna: fromLagna ?? p.house_from_lagna,
+          house_from_moon: fromMoon ?? p.house_from_moon,
+          transit_house_from_lagna: Number(
+            fromLagna ?? p.house_from_lagna ?? p.transit_house_from_lagna ?? 1,
+          ),
+          transit_house_from_moon: Number(
+            fromMoon ?? p.house_from_moon ?? p.transit_house_from_moon ?? 1,
+          ),
+        };
+      });
+    }
+    if (mIdx >= 0) {
+      const saturn = res.transit_planets?.find((p: any) => p.name === "Saturn");
+      const satIdx = FULL_SIGNS_ORDERED.indexOf(expandSignCode(saturn?.sign || ""));
+      if (satIdx >= 0) {
+        const diff = (satIdx - mIdx + 12) % 12;
+        if ([11, 0, 1].includes(diff)) {
+          res.sade_sati = {
+            is_active: true,
+            phase:
+              diff === 11
+                ? "Phase 1: Rising"
+                : diff === 0
+                  ? "Phase 2: Peak"
+                  : "Phase 3: Setting",
+            saturn_sign: FULL_SIGNS_ORDERED[satIdx],
+            moon_sign: FULL_SIGNS_ORDERED[mIdx],
+          };
+        } else {
+          res.sade_sati = null;
+        }
+      }
+    }
   }
   return res;
 }

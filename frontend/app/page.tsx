@@ -185,6 +185,7 @@ export default function Home() {
                         time: saved.time,
                         city: saved.city,
                       });
+                      if (saved.language) setSelectedLanguage(saved.language);
                     }}
                   />
                 </div>

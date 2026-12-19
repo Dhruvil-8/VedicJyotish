@@ -112,29 +112,42 @@ const PLANET_ENERGY_THEMES: Record<string, { theme: string; focus: string }> = {
   Ketu: { theme: "Spiritual Insight, Detachment & Depth", focus: "Inward contemplation, research, liberation from attachments, and esoteric mastery." },
 };
 
-function parseDashaDate(dateStr: string): Date {
-  if (!dateStr) return new Date();
-  const sep = dateStr.includes("-") ? "-" : "/";
-  const parts = dateStr.split(sep);
-  if (parts.length === 3) {
-    if (parts[0].length <= 2 && parts[2].length === 4) {
-      // DD-MM-YYYY
-      return new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
-    }
-    if (parts[0].length === 4) {
-      // YYYY-MM-DD
-      return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-    }
+function parseDashaDate(dateStr?: string | null): Date | null {
+  if (!dateStr) return null;
+  const s = String(dateStr).trim();
+  if (!s) return null;
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (iso) {
+    const d = new Date(
+      parseInt(iso[1], 10),
+      parseInt(iso[2], 10) - 1,
+      parseInt(iso[3], 10),
+      parseInt(iso[4] || "0", 10),
+      parseInt(iso[5] || "0", 10),
+      parseInt(iso[6] || "0", 10),
+    );
+    return Number.isNaN(d.getTime()) ? null : d;
   }
-  return new Date(dateStr);
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmy) {
+    const d = new Date(
+      parseInt(dmy[3], 10),
+      parseInt(dmy[2], 10) - 1,
+      parseInt(dmy[1], 10),
+    );
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr?: string | null, fallback = "—"): string {
+  const d = parseDashaDate(dateStr);
+  if (!d) return fallback;
   try {
-    const d = parseDashaDate(dateStr);
     return d.toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
   } catch {
-    return dateStr;
+    return dateStr || fallback;
   }
 }
 
@@ -146,6 +159,8 @@ export interface SavedProfile {
   city: any;
   chartData: any;
   createdAt: number;
+  profile?: any;
+  language?: string;
 }
 
 interface UserProfileSectionProps {
@@ -232,6 +247,8 @@ export default function UserProfileSection({
       city: activeProfile.city,
       chartData,
       createdAt: Date.now(),
+      profile: chartData?.profile,
+      language: selectedLanguage,
     };
 
     const updated = [newProfile, ...savedProfiles.filter((p) => p.name !== newProfile.name)];
@@ -252,8 +269,28 @@ export default function UserProfileSection({
     setSavedProfiles(updated);
     try {
       localStorage.setItem("vedic_saved_profiles", JSON.stringify(updated));
+      if (localStorage.getItem("vedic_last_profile_id") === id) {
+        localStorage.removeItem("vedic_last_profile_id");
+      }
       showToast("Profile removed.", "info");
     } catch { }
+  };
+
+  const handleSelectSavedProfile = (p: SavedProfile) => {
+    try {
+      localStorage.setItem(
+        "vedic_last_birth",
+        JSON.stringify({
+          date: p.date,
+          time: p.time,
+          city: p.city,
+          language: p.language || selectedLanguage,
+          profile: p.profile || p.chartData?.profile,
+        }),
+      );
+      localStorage.setItem("vedic_last_profile_id", p.id);
+    } catch { }
+    onSelectSavedProfile?.(p);
   };
 
   const moon = chartData?.moon_intelligence;
@@ -288,30 +325,34 @@ export default function UserProfileSection({
     for (const md of timeline) {
       const mdStart = parseDashaDate(md.start);
       const mdEnd = parseDashaDate(md.end);
+      if (!mdStart) continue;
 
-      if (now >= mdStart && now <= mdEnd) {
+      if (mdStart && mdEnd && now >= mdStart && now <= mdEnd) {
         let activeAd = null;
         if (md.antardashas && Array.isArray(md.antardashas)) {
           for (const ad of md.antardashas) {
             const adStart = parseDashaDate(ad.start);
             const adEnd = parseDashaDate(ad.end);
-            if (now >= adStart && now <= adEnd) {
+            if (adStart && adEnd && now >= adStart && now <= adEnd) {
               activeAd = ad;
               break;
             }
           }
         }
 
-        const totalSpan = mdEnd.getTime() - mdStart.getTime();
+        const totalSpan = mdEnd ? mdEnd.getTime() - mdStart.getTime() : 0;
         const elapsed = now.getTime() - mdStart.getTime();
-        const mdProgress = Math.min(100, Math.max(0, (elapsed / totalSpan) * 100));
+        const mdProgress = totalSpan > 0 ? Math.min(100, Math.max(0, (elapsed / totalSpan) * 100)) : 0;
 
         let adProgress = 0;
         if (activeAd) {
           const adStart = parseDashaDate(activeAd.start);
           const adEnd = parseDashaDate(activeAd.end);
-          const adSpan = adEnd.getTime() - adStart.getTime();
-          adProgress = Math.min(100, Math.max(0, ((now.getTime() - adStart.getTime()) / adSpan) * 100));
+          const adSpan = adStart && adEnd ? adEnd.getTime() - adStart.getTime() : 0;
+          adProgress =
+            adSpan > 0 && adStart
+              ? Math.min(100, Math.max(0, ((now.getTime() - adStart.getTime()) / adSpan) * 100))
+              : 0;
         }
 
         return {
@@ -703,7 +744,7 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
               return (
                 <div
                   key={p.id}
-                  onClick={() => onSelectSavedProfile && onSelectSavedProfile(p)}
+                  onClick={() => handleSelectSavedProfile(p)}
                   className={`group px-3 py-1.5 rounded-full text-xs font-heading tracking-wide flex items-center gap-2 cursor-pointer transition-all flex-shrink-0 border ${isActive
                       ? "bg-primary text-primary-foreground border-primary shadow-sm"
                       : "bg-background/60 text-foreground/80 hover:text-foreground hover:bg-card border-border/40"

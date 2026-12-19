@@ -41,37 +41,59 @@ export function normalizeDateInput(d: string): string {
 }
 
 /**
- * Parses a date string in DD/MM/YYYY format to a JS Date object.
+ * Parses a date string (DD/MM/YYYY, YYYY-MM-DD, or ISO datetime) into a JS Date.
+ * Returns null for empty/invalid values so callers never silently substitute today's date.
  */
-export function parseDate(dateStr?: string): Date {
-  if (!dateStr || typeof dateStr !== "string") return new Date();
-  const sep = dateStr.includes("-") ? "-" : "/";
-  const parts = dateStr.split(sep);
-  if (parts.length === 3) {
-    if (parts[0].length === 4) {
-      return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-    }
-    return new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
+export function parseDate(dateStr?: string | null): Date | null {
+  if (!dateStr || typeof dateStr !== "string") return null;
+  const s = dateStr.trim();
+  if (!s) return null;
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (iso) {
+    const d = new Date(
+      parseInt(iso[1], 10),
+      parseInt(iso[2], 10) - 1,
+      parseInt(iso[3], 10),
+      parseInt(iso[4] || "0", 10),
+      parseInt(iso[5] || "0", 10),
+      parseInt(iso[6] || "0", 10),
+    );
+    return Number.isNaN(d.getTime()) ? null : d;
   }
-  return new Date(dateStr);
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmy) {
+    const d = new Date(
+      parseInt(dmy[3], 10),
+      parseInt(dmy[2], 10) - 1,
+      parseInt(dmy[1], 10),
+    );
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 /**
- * Formats a DD/MM/YYYY date string into a human-readable form (e.g. "14 Dec 2023").
+ * Formats a date string into a human-readable form (e.g. "14 Dec 2023").
+ * Returns the fallback when the date is blank or invalid.
  */
-export function formatDate(dateStr: string): string {
+export function formatDate(dateStr?: string | null, fallback = "—"): string {
+  const d = parseDate(dateStr);
+  if (!d) return fallback;
   try {
-    const d = parseDate(dateStr);
     return d.toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
   } catch {
-    return dateStr;
+    return dateStr || fallback;
   }
 }
 
 /**
- * Returns true if the current date falls within [startStr, endStr] (DD/MM/YYYY).
+ * Returns true if the current date falls within [startStr, endStr].
+ * Missing/invalid dates return false rather than falling back to today.
  */
-export function isCurrent(startStr: string, endStr: string): boolean {
+export function isCurrent(startStr?: string | null, endStr?: string | null): boolean {
   const now = new Date();
-  return now >= parseDate(startStr) && now <= parseDate(endStr);
+  const start = parseDate(startStr);
+  const end = parseDate(endStr);
+  return Boolean(start && end && now >= start && now <= end);
 }

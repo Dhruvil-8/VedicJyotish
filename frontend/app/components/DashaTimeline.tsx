@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 
@@ -20,33 +20,58 @@ interface MahaDasha {
 interface DashaTimelineProps {
     timeline: MahaDasha[];
     className?: string;
+    title?: string;
 }
 
-function parseDate(dateStr?: string): Date {
-    if (!dateStr) return new Date();
-    // Handle DD-MM-YYYY format
-    const parts = dateStr.split("-");
-    if (parts.length === 3 && parts[0].length <= 2) {
-        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+function parseDate(dateStr?: string | null): Date | null {
+    if (!dateStr) return null;
+    const s = String(dateStr).trim();
+    if (!s) return null;
+    // ISO datetime / YYYY-MM-DD (Rust engine output)
+    const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (iso) {
+        const d = new Date(
+            Number(iso[1]),
+            Number(iso[2]) - 1,
+            Number(iso[3]),
+            Number(iso[4] || 0),
+            Number(iso[5] || 0),
+            Number(iso[6] || 0),
+        );
+        return Number.isNaN(d.getTime()) ? null : d;
     }
-    return new Date(dateStr);
+    // DD-MM-YYYY / DD/MM/YYYY
+    const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if (dmy) {
+        const d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+        return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(s);
+    return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr?: string | null, fallback = "—"): string {
     const d = parseDate(dateStr);
-    return d.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+    if (!d) return fallback;
+    return d.toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
 }
 
-function isCurrent(startStr: string, endStr: string): boolean {
+function isCurrent(startStr?: string | null, endStr?: string | null): boolean {
     const now = new Date();
-    return now >= parseDate(startStr) && now <= parseDate(endStr);
+    const start = parseDate(startStr);
+    const end = parseDate(endStr);
+    // Missing/invalid end dates must never be treated as "today".
+    return Boolean(start && end && now >= start && now <= end);
 }
 
-function calcProgress(startStr: string, endStr: string): number {
-    const start = parseDate(startStr).getTime();
-    const end = parseDate(endStr).getTime();
+function calcProgress(startStr?: string | null, endStr?: string | null): number | null {
+    const start = parseDate(startStr);
+    const end = parseDate(endStr);
+    if (!start || !end) return null;
+    const span = end.getTime() - start.getTime();
+    if (span <= 0) return 0;
     const now = Date.now();
-    return Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
+    return Math.min(100, Math.max(0, ((now - start.getTime()) / span) * 100));
 }
 
 const PLANET_COLORS: Record<string, string> = {
@@ -61,12 +86,17 @@ const PLANET_COLORS: Record<string, string> = {
     Ketu: "text-orange-500",
 };
 
-export default function DashaTimeline({ timeline, className }: DashaTimelineProps) {
+export default function DashaTimeline({ timeline, className, title = "Vimshottari Maha Dasha" }: DashaTimelineProps) {
     const [expandedIndex, setExpandedIndex] = useState<number | null>(() => {
         // Auto-expand the current Maha Dasha
         const idx = timeline.findIndex(d => isCurrent(d.start, d.end));
         return idx !== -1 ? idx : null;
     });
+
+    useEffect(() => {
+        const idx = timeline.findIndex(d => isCurrent(d.start, d.end));
+        setExpandedIndex(idx !== -1 ? idx : null);
+    }, [timeline]);
 
     const toggleExpand = (i: number) => {
         setExpandedIndex(prev => (prev === i ? null : i));
@@ -74,13 +104,17 @@ export default function DashaTimeline({ timeline, className }: DashaTimelineProp
 
     return (
         <div className={className}>
-            <h3 className="text-primary font-heading mb-4 gold-glow">Vimshottari Maha Dasha</h3>
+            <h3 className="text-primary font-heading mb-4 gold-glow">{title}</h3>
+            {timeline.length === 0 ? (
+                <div className="text-xs text-muted-foreground italic py-4">No dasha periods available.</div>
+            ) : (
             <div className="relative border-l-2 border-primary/30 ml-4 space-y-4 pb-4">
                 {timeline.map((dasha, i) => {
                     const current = isCurrent(dasha.start, dasha.end);
-                    const progress = current ? calcProgress(dasha.start, dasha.end) : 0;
+                    const progress = current ? calcProgress(dasha.start, dasha.end) : null;
                     const isExpanded = expandedIndex === i;
                     const antardashas = dasha.antardashas || [];
+                    const dashaHasEnd = Boolean(parseDate(dasha.end));
 
                     return (
                         <motion.div
@@ -121,10 +155,10 @@ export default function DashaTimeline({ timeline, className }: DashaTimelineProp
                                         )}
                                     </div>
                                     <div className="text-foreground/70 text-sm mt-1">
-                                        {formatDate(dasha.start)} — {formatDate(dasha.end)}
+                                        {formatDate(dasha.start)} — {dashaHasEnd ? formatDate(dasha.end) : "—"}
                                     </div>
 
-                                    {current && (
+                                    {current && progress !== null && (
                                         <div className="mt-3">
                                             <div className="w-full h-1.5 bg-primary/10 rounded-full overflow-hidden">
                                                 <motion.div
@@ -156,7 +190,9 @@ export default function DashaTimeline({ timeline, className }: DashaTimelineProp
                                                 {antardashas.map((ad, j) => {
                                                     const adCurrent = isCurrent(ad.start, ad.end);
                                                     const adProgress = adCurrent ? calcProgress(ad.start, ad.end) : 0;
-                                                    const isPast = new Date() > parseDate(ad.end);
+                                                    const adEndDate = parseDate(ad.end);
+                                                    const adHasEnd = Boolean(adEndDate);
+                                                    const isPast = adEndDate ? new Date() > adEndDate : false;
 
                                                     return (
                                                         <div
@@ -168,7 +204,7 @@ export default function DashaTimeline({ timeline, className }: DashaTimelineProp
                                                                 {ad.lord}
                                                             </span>
                                                             <span className="text-foreground/60 text-xs flex-1">
-                                                                {formatDate(ad.start)} — {formatDate(ad.end)}
+                                                                {formatDate(ad.start)} — {adHasEnd ? formatDate(ad.end) : "—"}
                                                             </span>
                                                             {adCurrent && (
                                                                 <span className="text-[8px] font-heading text-primary px-1.5 py-0.5 bg-primary/10 rounded-full border border-primary/15">
@@ -187,6 +223,7 @@ export default function DashaTimeline({ timeline, className }: DashaTimelineProp
                     );
                 })}
             </div>
+            )}
         </div>
     );
 }

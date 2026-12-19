@@ -1,13 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
-import { Calendar, Clock, MapPin, Search, Globe, ChevronRight, RefreshCw } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Calendar, Clock, MapPin, Search, Globe, ChevronRight, RefreshCw, SlidersHorizontal, UserCheck } from "lucide-react";
 import { calculateChart, searchCity } from "../ui/api";
 import { useCitySearch } from "../../hooks/useCitySearch";
 import { useToast } from "../../hooks/useToast";
 import { LANGUAGES } from "../../lib/constants";
 import { convertTo24Hour, normalizeDateInput } from "../../lib/helpers";
 import { setCachedLocation } from "../../lib/locationCache";
+import {
+  AYANAMSA_OPTIONS,
+  D2_METHOD_OPTIONS,
+  DASHA_START_OPTIONS,
+  DASHA_YEAR_OPTIONS,
+  DEFAULT_CALC_PROFILE,
+  HOUSE_SYSTEM_OPTIONS,
+  LAST_BIRTH_STORAGE_KEY,
+  LAST_PROFILE_ID_STORAGE_KEY,
+  NODE_TYPE_OPTIONS,
+  SAVED_PROFILES_STORAGE_KEY,
+  type CalculationProfile,
+  loadCalcProfile,
+  normalizeCalcProfile,
+  saveCalcProfile,
+} from "../../lib/calculationProfile";
 
 // In-memory cache to store API calculation results for duplicate inputs
 const chartCache = new Map<string, any>();
@@ -38,6 +54,114 @@ export default function BirthForm({
   const [selectedCity, setSelectedCity] = useState<any>(null);
   const [selectedLanguage, setSelectedLanguage] = useState<string>(defaultLanguage);
   const [loading, setLoading] = useState(false);
+  const [savedProfiles, setSavedProfiles] = useState<any[]>([]);
+  const [showCalcConfig, setShowCalcConfig] = useState(false);
+  const [calcProfile, setCalcProfile] = useState<CalculationProfile>({
+    ...DEFAULT_CALC_PROFILE,
+  });
+
+  const normalizeSavedCity = (p: any) => {
+    const rawCity = p?.city && typeof p.city === "object" ? p.city : null;
+    const name =
+      (rawCity?.name || rawCity?.city || (typeof p?.city === "string" ? p.city : "") || "Custom").trim();
+    const lat = Number(rawCity?.lat ?? rawCity?.latitude ?? p?.lat);
+    const lon = Number(rawCity?.lon ?? rawCity?.longitude ?? p?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    return {
+      ...(rawCity || {}),
+      name,
+      lat,
+      lon,
+      timezone: rawCity?.timezone ?? rawCity?.timezone_offset_hours ?? p?.timezone,
+    };
+  };
+
+  useEffect(() => {
+    try {
+      let saved: any[] = [];
+      const spRaw = localStorage.getItem(SAVED_PROFILES_STORAGE_KEY);
+      if (spRaw) {
+        const parsed = JSON.parse(spRaw);
+        if (Array.isArray(parsed)) {
+          saved = parsed;
+          setSavedProfiles(parsed);
+        }
+      }
+
+      let nextProfile = loadCalcProfile();
+      let last: any = null;
+      const lastRaw = localStorage.getItem(LAST_BIRTH_STORAGE_KEY);
+      if (lastRaw) {
+        try {
+          last = JSON.parse(lastRaw);
+        } catch {}
+      }
+
+      // Fallback: if no last birth snapshot exists, use the last active saved profile.
+      if (!last) {
+        const lastId = localStorage.getItem(LAST_PROFILE_ID_STORAGE_KEY);
+        const matched = lastId ? saved.find((p: any) => p?.id === lastId) : null;
+        if (matched) {
+          last = {
+            date: matched.date,
+            time: matched.time,
+            city: matched.city,
+            language: matched.language,
+            profile: matched.profile || matched.chartData?.profile,
+          };
+        }
+      }
+
+      if (!defaultDate && last?.date) setDate(last.date);
+      if (!defaultTime && last?.time) setTime(last.time);
+      const savedCity = normalizeSavedCity(last);
+      if (savedCity) {
+        setSelectedCity(savedCity);
+        setCityInput(savedCity.name);
+        setCachedLocation(savedCity);
+      }
+      if (last?.language) setSelectedLanguage(last.language);
+      if (last?.profile && typeof last.profile === "object") {
+        nextProfile = normalizeCalcProfile({ ...nextProfile, ...last.profile });
+      }
+      setCalcProfile(nextProfile);
+    } catch {}
+  }, [defaultDate, defaultTime]);
+
+  const updateCalcProfile = (patch: Partial<CalculationProfile>) => {
+    setCalcProfile((prev) => saveCalcProfile({ ...prev, ...patch }));
+  };
+
+  const applySavedProfile = (p: any) => {
+    if (p?.date) setDate(p.date);
+    if (p?.time) setTime(p.time);
+    if (p?.language) setSelectedLanguage(p.language);
+    const cityObj = normalizeSavedCity(p);
+    if (cityObj) {
+      setSelectedCity(cityObj);
+      setCityInput(cityObj.name);
+      setCityResults([]);
+      setCachedLocation(cityObj);
+    }
+    const nextProfile = normalizeCalcProfile({
+      ...calcProfile,
+      ...(p?.profile || p?.chartData?.profile || {}),
+    });
+    setCalcProfile(saveCalcProfile(nextProfile));
+    try {
+      localStorage.setItem(
+        LAST_BIRTH_STORAGE_KEY,
+        JSON.stringify({
+          date: p?.date,
+          time: p?.time,
+          city: cityObj || p?.city,
+          language: p?.language,
+          profile: nextProfile,
+        }),
+      );
+      if (p?.id) localStorage.setItem(LAST_PROFILE_ID_STORAGE_KEY, p.id);
+    } catch {}
+  };
 
   // Convert DD/MM/YYYY or YYYY-MM-DD to ISO YYYY-MM-DD for native <input type="date">
   const isoDate = React.useMemo(() => {
@@ -97,15 +221,20 @@ export default function BirthForm({
     }
     setLoading(true);
     try {
-      const payload = {
+      const cityTimezone = cityToUse.timezone ?? cityToUse.timezone_offset_hours;
+      const payload: any = {
         date: normalizeDateInput(date),
         time: convertTo24Hour(time),
         city: cityToUse.name,
         lat: cityToUse.lat,
         lon: cityToUse.lon,
+        profile: calcProfile,
+        ...(cityTimezone !== undefined && Number.isFinite(Number(cityTimezone))
+          ? { timezone: Number(cityTimezone) }
+          : {}),
       };
       
-      const cacheKey = `${payload.date}|${payload.time}|${payload.lat}|${payload.lon}`;
+      const cacheKey = `${payload.date}|${payload.time}|${payload.lat}|${payload.lon}|${payload.timezone ?? "default"}|${JSON.stringify(calcProfile)}`;
       let data: any;
       
       if (chartCache.has(cacheKey)) {
@@ -114,6 +243,19 @@ export default function BirthForm({
         data = await calculateChart(payload);
         chartCache.set(cacheKey, data);
       }
+
+      try {
+        localStorage.setItem(
+          LAST_BIRTH_STORAGE_KEY,
+          JSON.stringify({
+            date: payload.date,
+            time: payload.time,
+            city: cityToUse,
+            language: selectedLanguage,
+            profile: calcProfile,
+          }),
+        );
+      } catch {}
 
       onCalculate({
         chartData: data,
@@ -146,6 +288,32 @@ export default function BirthForm({
           <div className="text-center space-y-2">
             <h2 className="text-2xl font-heading text-primary">Enter Birth Details</h2>
           </div>
+
+          {/* Saved Profiles Quick-Load */}
+          {savedProfiles.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-heading text-secondary tracking-widest uppercase">
+                <UserCheck className="w-3.5 h-3.5 text-primary" /> Saved Profiles
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {savedProfiles.slice(0, 6).map((p: any) => (
+                  <button
+                    key={p.id || p.name}
+                    type="button"
+                    onClick={() => applySavedProfile(p)}
+                    title={
+                      [p.date, p.time, typeof p.city === "string" ? p.city : p.city?.name]
+                        .filter(Boolean)
+                        .join(" • ") || p.name
+                    }
+                    className="px-3 py-1.5 rounded-full text-xs font-serif bg-primary/10 hover:bg-primary/20 border border-primary/30 text-foreground transition-colors cursor-pointer"
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Date */}
@@ -281,6 +449,109 @@ export default function BirthForm({
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* Calculation Settings */}
+          <div className="border border-border/40 rounded-lg p-3 bg-muted/20">
+            <button
+              type="button"
+              onClick={() => setShowCalcConfig((v) => !v)}
+              className="w-full flex items-center justify-between text-xs font-heading text-secondary tracking-widest uppercase cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-primary" /> Calculation Settings ({calcProfile.ayanamsa} • {calcProfile.node_type} • {calcProfile.house_system})
+              </span>
+              <span className="text-[10px] text-primary">{showCalcConfig ? "Hide" : "Customize"}</span>
+            </button>
+            {showCalcConfig && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-border/30 text-xs">
+                <div>
+                  <label className="block text-[10px] font-heading text-muted-foreground uppercase mb-1">Ayanamsa</label>
+                  <select
+                    value={calcProfile.ayanamsa}
+                    onChange={(e) => updateCalcProfile({ ayanamsa: e.target.value })}
+                    className="w-full bg-background/80 border border-border/50 rounded p-2 font-serif text-foreground"
+                  >
+                    {AYANAMSA_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-heading text-muted-foreground uppercase mb-1">Nodes (Rahu/Ketu)</label>
+                  <select
+                    value={calcProfile.node_type}
+                    onChange={(e) => updateCalcProfile({ node_type: e.target.value })}
+                    className="w-full bg-background/80 border border-border/50 rounded p-2 font-serif text-foreground"
+                  >
+                    {NODE_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-heading text-muted-foreground uppercase mb-1">House System</label>
+                  <select
+                    value={calcProfile.house_system}
+                    onChange={(e) => updateCalcProfile({ house_system: e.target.value })}
+                    className="w-full bg-background/80 border border-border/50 rounded p-2 font-serif text-foreground"
+                  >
+                    {HOUSE_SYSTEM_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                  <p className="text-[9px] text-muted-foreground font-serif mt-1 leading-snug">
+                    Whole Sign is the engine&apos;s Parashari default; alternate house systems are recorded in the profile for bhava-aware modules.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-heading text-muted-foreground uppercase mb-1">Dasha Start</label>
+                  <select
+                    value={calcProfile.dasha_start}
+                    onChange={(e) => updateCalcProfile({ dasha_start: e.target.value })}
+                    className="w-full bg-background/80 border border-border/50 rounded p-2 font-serif text-foreground"
+                  >
+                    {DASHA_START_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-heading text-muted-foreground uppercase mb-1">Dasha Year</label>
+                  <select
+                    value={calcProfile.dasha_year}
+                    onChange={(e) => updateCalcProfile({ dasha_year: e.target.value })}
+                    className="w-full bg-background/80 border border-border/50 rounded p-2 font-serif text-foreground"
+                  >
+                    {DASHA_YEAR_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-heading text-muted-foreground uppercase mb-1">D2 Hora Method</label>
+                  <select
+                    value={calcProfile.d2_method}
+                    onChange={(e) => updateCalcProfile({ d2_method: Number(e.target.value) })}
+                    className="w-full bg-background/80 border border-border/50 rounded p-2 font-serif text-foreground"
+                  >
+                    {D2_METHOD_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2 flex items-center justify-between text-[9px] text-muted-foreground font-serif pt-1">
+                  <span>Saved in this browser and applied to every calculation.</span>
+                  <button
+                    type="button"
+                    onClick={() => setCalcProfile(saveCalcProfile({ ...DEFAULT_CALC_PROFILE }))}
+                    className="text-primary hover:underline font-heading uppercase tracking-wider cursor-pointer"
+                  >
+                    Reset defaults
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <button

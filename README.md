@@ -9,6 +9,7 @@
 * 🌐 **Web Application**: [vedicjyotish.pages.dev](https://vedicjyotish.pages.dev/) (Cloudflare) | [vedic-jyotish.vercel.app](https://vedic-jyotish.vercel.app/) (Vercel)
 * 🤖 **Telegram Chatbot**: [t.me/VedicJyotish_bot](https://t.me/VedicJyotish_bot)
 * 📱 **Android Application**: [VedicJyotish-Android](https://github.com/Dhruvil-8/VedicJyotish-Android) ([Releases](https://github.com/Dhruvil-8/VedicJyotish-Android/releases))
+* 🦀 **Rust Calculation Engine / Backend**: [vedic-jyotish](https://github.com/Dhruvil-8/vedic-jyotish) — PyJHora-parity Rust engine (`jyotish-engine` / `jyotish-wasm`) used by the web app, Android app and optional API/Telegram backend
 
 ---
 
@@ -31,40 +32,46 @@ This project should be viewed as:
 ## Features
 
 * **Chart Calculation**
-  Uses **Swiss Ephemeris** with **Lahiri Ayanamsa**, 
+  Uses **Swiss Ephemeris** with **Lahiri Ayanamsa** and the **PyJHora-parity Rust engine** (`jyotish-wasm`) running fully client-side in the browser. Supports configurable **Ayanamsa**, **Mean/True Node**, **House System**, **Dasha Start/Year** and **D2 Hora Method (Traditional Le/Cn vs Uma Shambhu)**.
 
-* **North Indian Chart Rendering**
-  Custom React‑based SVG logic to display a **North Indian (Diamond‑style) Kundli**.
+* **Complete Vedic Calculations Tab**
+  * D1 Rasi chart + all **D2–D150 divisional charts**
+  * **Shadbala**, **Bhava Bala**, **Vimshopaka Bala** (Shadvarga/Saptavarga/Dasavarga/Shodhasavarga), **Panchavargeeya**, **Dwadasavargeeya**, **Harsha** & **Bhava Drishti Bala**
+  * **Ashtakavarga** — 12-sign **SAV** chart, **BAV** planet × sign table, Raw/Sodhita BAV and **Sodhana Pindas**
+  * **Sphutas**, **Upagrahas**, **Argala & Virodhargala**, **Bhava Chalit** (KN Rao bhava-madhya spans)
+  * **Yogas**, **Doshas**, **Jaimini Karakas / Arudhas / Upapada / Karakamsha**, **Graha & Rasi Drishti**
+  * **Vimshottari**, **Jaimini Chara**, and **all Rust-engine Graha, Rasi (Jaimini) & Annual (Varshaphala) dasha systems** — Yogini, Ashtottari, Kalachakra, Narayana, Tribhagi Vimshottari, Mudda, Patyayini, Varsha Narayana, Varsha Vimshottari, etc.
+  * **Tajaka Annual Chart (Varshaphala)** with annual Lagna, Muntha, Varsha Pravesh, Sahams and Tajaka yogas
+  * **Ayurdaya (Longevity) classification** shown as calculation data with scope disclaimer
+  * **Live Gochara transits** overlay, **Sade Sati** snapshot and rich **Panchanga**
+
+* **North Indian / South Indian / East Indian Chart Rendering**
+  Custom React‑based SVG logic with clickable houses/planets and transit overlay.
+
+* **Saved Profiles & Auto-Load**
+  Save multiple birth profiles in the browser; saved profile chips and last-active birth details/settings auto-load on the home page.
 
 * **AI‑Generated Explanations**
-  Google Gemini analyzes:
-
-  * Planetary placements
-  * Houses and signs
-  * Vimshottari Dasha timeline and converts them into **readable natural‑language insights**.
-
-* **Vimshottari Dasha**
-  Programmatic calculation of the dasha cycle down to **Antardasha** level.
+  Google Gemini analyzes planetary placements, D1–D150 vargas, Shadbala, Ashtakavarga, Sphutas/Upagrahas, all embedded dasha systems, Jaimini indicators, Yogas, Doshas, transits, and more — exposed to both the built-in AI chat/report and the **Copy for AI** prompt.
 
 * **Geo‑Location Handling**
-  City‑based location lookup with automatic latitude, longitude, and timezone resolution.
+  City‑based location lookup (Photon + Nominatim raced in parallel) with backend and offline fallback.
 
 ---
 
 ## Tech Stack
 
-### Shared Core & Backend (`backend_rust/`)
+### Calculation Engine & Backend ([vedic-jyotish](https://github.com/Dhruvil-8/vedic-jyotish))
 
-* **Rust** (`vedic_core`, `vedic_wasm`, Axum + Tokio server, JNI Android bridge)
-* **Swiss Ephemeris** (`swiss-eph` C library + `swisseph.wasm`)
-* **SQLite with FTS5** (GeoNames offline city search for 3M+ locations)
+* **Rust** — PyJHora-parity calculation crates (`jyotish-engine`, `jyotish-chart`, `jyotish-dashas`, `jyotish-strengths`, `jyotish-sphuta`, `jyotish-yogas`, `jyotish-panchanga`, `jyotish-tajaka`, etc.), `jyotish-wasm` browser adapter, optional API server, Telegram bot and Android bridge
+* **Swiss Ephemeris** (`swisseph.wasm` in browser; Swiss C library / `sweph` in native builds)
 
 ### Frontend (`frontend/`)
 
 * **Next.js 15** (App Router, Edge Runtime) + **Bun** + **Biome**
 * **TypeScript** & **Tailwind CSS**
-* **Client-Side WASM + PWA** (`swisseph.wasm` + `vedic_wasm` + offline Service Worker)
-* **Photon Geocoding API** (`photon.komoot.io`) + offline city fallback
+* **Client-Side WASM + PWA** (`swisseph.wasm` + `jyotish_wasm` + offline Service Worker)
+* **Photon + Nominatim Geocoding** + backend/offline city fallback
 
 ### AI
 
@@ -96,34 +103,19 @@ bun run dev
 
 ---
 
-## Backend Setup (Rust — Optional API Server / Telegram Bot)
+## Calculation Engine / Backend Setup (Rust)
+
+The Rust calculation engine and optional API server / Telegram bot live in the dedicated repository:
+
+👉 **[Dhruvil-8/vedic-jyotish](https://github.com/Dhruvil-8/vedic-jyotish)**
 
 ```bash
-cd backend_rust
+git clone https://github.com/Dhruvil-8/vedic-jyotish.git
+cd vedic-jyotish
+# Follow the repository README for native/WASM builds, API server, and Telegram bot setup.
 ```
 
-### Prerequisites
-* Rust toolchain (Rust 1.86+)
-* C compiler (`gcc` / `clang`) for compiling Swiss Ephemeris bindings
-
-### Environment Variables
-Create a `.env` file inside `/backend_rust`:
-
-```env
-PORT=7860
-ENVIRONMENT=development
-GEMINI_API_KEY=your_google_ai_studio_key
-GEMINI_MODEL=gemini-2.5-flash
-FRONTEND_URL=http://localhost:3000
-MAX_QUESTIONS=3
-```
-
-### Run Backend
-```bash
-cargo build --release
-cargo run --release
-# Server runs at http://127.0.0.1:7860
-```
+The deployed web app calculates charts, dashas, panchanga, transits and all Vedic calculations **client-side in WebAssembly** using the engine built from that repository (`jyotish_wasm`); no separate backend server is required for web calculations. The optional Rust API server and Telegram bot are also maintained in the same engine repository.
 
 ---
 

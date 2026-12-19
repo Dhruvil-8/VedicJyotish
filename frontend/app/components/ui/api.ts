@@ -74,49 +74,48 @@ export const searchCity = async (query: string) => {
   if (!query || query.trim().length < 3) return [];
   const q = query.trim().toLowerCase();
 
-  // 1. Direct client-side geocoding via Photon API (serverless, no DB or backend needed)
+  // 1. Race Photon + Nominatim geocoding in parallel so a slow provider never stalls autocomplete
   try {
-    const photonRes = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=8`,
-      { signal: AbortSignal.timeout(4000) },
-    );
-    if (photonRes.ok) {
-      const data = await photonRes.json();
-      if (Array.isArray(data?.features) && data.features.length > 0) {
-        return data.features.map((feature: any) => {
-          const props = feature.properties || {};
-          const coords = feature.geometry?.coordinates || [0, 0];
-          const parts = [props.name, props.state, props.country].filter(Boolean);
-          return {
-            name: parts.join(", "),
-            lat: Number(coords[1]),
-            lon: Number(coords[0]),
-          };
-        });
+    const qEnc = encodeURIComponent(query.trim());
+    const photonReq = fetch(`https://photon.komoot.io/api/?q=${qEnc}&limit=8`, {
+      signal: AbortSignal.timeout(4000),
+    }).then(async (res) => {
+      if (!res.ok) throw new Error(`Photon ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data?.features) || data.features.length === 0) {
+        throw new Error("Photon empty");
       }
-    }
-  } catch (err) {
-    console.warn("Direct Photon API search failed, attempting fallback:", err);
-  }
+      return data.features.map((feature: any) => {
+        const props = feature.properties || {};
+        const coords = feature.geometry?.coordinates || [0, 0];
+        const parts = [props.name, props.state, props.country].filter(Boolean);
+        return {
+          name: parts.join(", "),
+          lat: Number(coords[1]),
+          lon: Number(coords[0]),
+        };
+      });
+    });
 
-  // 2. Fallback to OpenStreetMap Nominatim geocoding
-  try {
-    const nomRes = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=8&q=${encodeURIComponent(query.trim())}`,
+    const nominatimReq = fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=8&q=${qEnc}`,
       { signal: AbortSignal.timeout(4000) },
-    );
-    if (nomRes.ok) {
-      const rows = await nomRes.json();
-      if (Array.isArray(rows) && rows.length > 0) {
-        return rows.map((r: any) => ({
-          name: String(r.display_name || query),
-          lat: Number(r.lat),
-          lon: Number(r.lon),
-        }));
+    ).then(async (res) => {
+      if (!res.ok) throw new Error(`Nominatim ${res.status}`);
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length === 0) {
+        throw new Error("Nominatim empty");
       }
-    }
+      return rows.map((r: any) => ({
+        name: String(r.display_name || query),
+        lat: Number(r.lat),
+        lon: Number(r.lon),
+      }));
+    });
+
+    return await Promise.any([photonReq, nominatimReq]);
   } catch (err) {
-    console.warn("Nominatim city search failed, attempting backend fallback:", err);
+    console.warn("Live geocoding failed, attempting backend/offline fallback:", err);
   }
 
   // 3. Seamless fallback to backend /search_city
@@ -319,6 +318,38 @@ export const calculateCompatibility = async (payload: any) => {
   return res.json();
 };
 
+export const calculateExtraDasha = async (
+  birthData: {
+    date: string;
+    time: string;
+    city?: string;
+    lat: number;
+    lon: number;
+    timezone?: number;
+  },
+  profile: any,
+  system: string,
+) => {
+  const { computeClientExtraDasha } = await import("../../lib/ephemeris/engine");
+  return computeClientExtraDasha(birthData, profile, system);
+};
+
+export const calculateTajaka = async (
+  birthData: {
+    date: string;
+    time: string;
+    city?: string;
+    lat: number;
+    lon: number;
+    timezone?: number;
+  },
+  profile: any,
+  targetYear: number,
+) => {
+  const { computeClientTajaka } = await import("../../lib/ephemeris/engine");
+  return computeClientTajaka(birthData, profile, targetYear);
+};
+
 export const calculateTransits = async (payload: {
   birth_data: {
     date: string;
@@ -327,6 +358,7 @@ export const calculateTransits = async (payload: {
     lat: number;
     lon: number;
     timezone?: number;
+    profile?: any;
   };
   transit_date: string;
   transit_time: string;

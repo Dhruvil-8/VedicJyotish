@@ -1,5 +1,11 @@
 import { sanitizeChartForAi } from "../components/ui/api";
-import { computeClientTransits, setWasmBaseUrl } from "./ephemeris/engine";
+import {
+  computeClientExtraDasha,
+  computeClientTransits,
+  normalizeDashaResponse,
+  setWasmBaseUrl,
+} from "./ephemeris/engine";
+import { ALL_DASHA_SYSTEMS, canonicalDashaSystemName } from "./dashaSystems";
 
 const ZODIAC_SIGNS = [
   "Aries",
@@ -46,6 +52,56 @@ function isRangeActive(d: any, now = new Date()): boolean {
   const st = parseDashaDate(getStart(d));
   const en = parseDashaDate(getEnd(d));
   return Boolean(st && en && now >= st && now <= en);
+}
+
+function getKarakaPlanet(jaimini: any, code: string): string | undefined {
+  const ck = jaimini?.chara_karakas;
+  if (!ck) return undefined;
+  if (Array.isArray(ck)) {
+    const found = ck.find((k: any) => k?.code === code || k?.karaka === code);
+    return found?.planet || found?.name;
+  }
+  if (ck[code]?.planet) return ck[code].planet;
+  for (const [planet, val] of Object.entries<any>(ck)) {
+    const karakaCode = typeof val === "string" ? val : val?.code || val?.karaka;
+    if (karakaCode === code) return planet;
+  }
+  return undefined;
+}
+
+const EXTRA_DASHA_NAMES = ["Yogini", "Ashtottari", "Kalachakra", "Narayana"];
+const ZODIAC_SHORT: Record<string, string> = {
+  Aries: "Ar", Taurus: "Ta", Gemini: "Ge", Cancer: "Cn", Leo: "Le", Virgo: "Vi",
+  Libra: "Li", Scorpio: "Sc", Sagittarius: "Sg", Capricorn: "Cp", Aquarius: "Aq", Pisces: "Pi",
+};
+
+function formatDashaSystemBlock(label: string, data: any): string {
+  const periods = Array.isArray(data?.periods) ? data.periods : [];
+  if (periods.length === 0) return "";
+  const now = new Date();
+  const lines = [`${label}:`];
+  for (const md of periods) {
+    const st = getStart(md);
+    const en = getEnd(md);
+    const act = isRangeActive(md, now) ? " [ACTIVE]" : "";
+    let adStr = "";
+    if (act && Array.isArray(md.antardashas)) {
+      const activeAd = md.antardashas.find((ad: any) => isRangeActive(ad, now));
+      if (activeAd) {
+        adStr = ` | Active Antardasha: ${activeAd.lord} (${getStart(activeAd)} to ${getEnd(activeAd) || "—"})`;
+      }
+    }
+    lines.push(`  - ${md.lord}: ${st} to ${en || "—"}${act}${adStr}`);
+  }
+  return lines.join("\n");
+}
+
+function findExtraDashaKey(additional: any, systemRaw: string): string | undefined {
+  if (!additional || typeof additional !== "object") return undefined;
+  const wanted = systemRaw.toLowerCase().replace(/[\s_-]+/g, "");
+  return Object.keys(additional).find(
+    (k) => k.toLowerCase().replace(/[\s_-]+/g, "") === wanted,
+  );
 }
 
 /**
@@ -149,6 +205,108 @@ export function buildCoreNatalSummary(chart: any): string {
     }
   }
 
+  // Jaimini indicators
+  if (s.jaimini && typeof s.jaimini === "object") {
+    const parts = [
+      getKarakaPlanet(s.jaimini, "AK") ? `AK=${getKarakaPlanet(s.jaimini, "AK")}` : "",
+      getKarakaPlanet(s.jaimini, "AmK") ? `AmK=${getKarakaPlanet(s.jaimini, "AmK")}` : "",
+      getKarakaPlanet(s.jaimini, "DK") ? `DK=${getKarakaPlanet(s.jaimini, "DK")}` : "",
+      s.jaimini.arudha_lagna?.sign ? `AL=${s.jaimini.arudha_lagna.sign}` : "",
+      s.jaimini.upapada_lagna?.sign ? `UL=${s.jaimini.upapada_lagna.sign}` : "",
+      s.jaimini.karakamsha_lagna?.sign || s.jaimini.karakamsa?.sign
+        ? `KL=${s.jaimini.karakamsha_lagna?.sign || s.jaimini.karakamsa?.sign}`
+        : "",
+    ].filter(Boolean);
+    if (parts.length > 0) lines.push(`Jaimini: ${parts.join(", ")}`);
+  }
+
+  // Sade Sati snapshot (present in normalized chart payload)
+  if (s.sade_sati) {
+    const active = s.sade_sati.is_active || s.sade_sati.active;
+    if (active) {
+      lines.push(
+        `Sade Sati: ACTIVE (${s.sade_sati.phase || "Phase ongoing"}; Saturn in ${s.sade_sati.saturn_sign || "?"} vs natal Moon ${s.sade_sati.moon_sign || "?"})`,
+      );
+    } else if (s.sade_sati.saturn_sign) {
+      lines.push(
+        `Sade Sati: Not active (Saturn in ${s.sade_sati.saturn_sign}, natal Moon ${s.sade_sati.moon_sign || "?"})`,
+      );
+    }
+  }
+
+  // Ashtakavarga SAV & BAV snapshot
+  if (s.ashtakavarga && typeof s.ashtakavarga === "object") {
+    const sav = s.ashtakavarga.sav || {};
+    const savParts = ZODIAC_SIGNS.map((sign, idx) => {
+      const val =
+        sav[sign] ??
+        sav[ZODIAC_SHORT[sign]] ??
+        (Array.isArray(s.ashtakavarga.sarvashtakavarga)
+          ? s.ashtakavarga.sarvashtakavarga[idx]
+          : 0);
+      return `${ZODIAC_SHORT[sign]}:${val}`;
+    });
+    lines.push("", `Ashtakavarga SAV: ${savParts.join(", ")}`);
+    const bav = s.ashtakavarga.bav;
+    if (bav && typeof bav === "object") {
+      lines.push("Ashtakavarga BAV:");
+      for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]) {
+        const row = bav[planet];
+        if (!row) continue;
+        lines.push(
+          `  ${planet}: ${ZODIAC_SIGNS.map((sign) => `${ZODIAC_SHORT[sign]}:${row[sign] ?? row[ZODIAC_SHORT[sign]] ?? 0}`).join(", ")}`,
+        );
+      }
+    }
+  }
+
+  // Upagrahas & Sphutas snapshot
+  if (s.upagrahas && typeof s.upagrahas === "object" && Object.keys(s.upagrahas).length > 0) {
+    const parts = Object.entries<any>(s.upagrahas).map(
+      ([name, u]) =>
+        `${name}: ${u?.sign || "?"} ${Number(u?.sign_degree ?? 0).toFixed(2)}°${u?.house != null ? ` H${u.house}` : ""}`,
+    );
+    lines.push(`Upagrahas: ${parts.join("; ")}`);
+  }
+  if (s.sphutas && typeof s.sphutas === "object" && Object.keys(s.sphutas).length > 0) {
+    const parts = Object.entries<any>(s.sphutas).map(
+      ([name, v]) => `${name}: ${v?.sign || "?"} ${Number(v?.sign_degree ?? 0).toFixed(2)}°`,
+    );
+    lines.push(`Sphutas: ${parts.join("; ")}`);
+  }
+
+  // Additional Dasha systems (active period snapshot)
+  if (s.additional_dashas && typeof s.additional_dashas === "object") {
+    const extraSnapshots: string[] = [];
+    for (const [system, data] of Object.entries<any>(s.additional_dashas)) {
+      const periods = Array.isArray(data?.periods) ? data.periods : [];
+      const active = periods.find((p: any) => isRangeActive(p, now)) || periods[0];
+      if (!active) continue;
+      let ad = "";
+      if (Array.isArray(active.antardashas)) {
+        const activeAd = active.antardashas.find((a: any) => isRangeActive(a, now));
+        if (activeAd) ad = ` / ${activeAd.lord}`;
+      }
+      extraSnapshots.push(
+        `${system}: ${active.lord}${ad} (${getStart(active)} to ${getEnd(active) || "—"})`,
+      );
+    }
+    if (extraSnapshots.length > 0) {
+      lines.push("", `Additional Dashas (active): ${extraSnapshots.join(" | ")}`);
+    }
+  }
+
+  // Active Chara Dasha snapshot
+  if (Array.isArray(s.chara_dasha?.periods)) {
+    const activeChara =
+      s.chara_dasha.periods.find((p: any) => isRangeActive(p, now)) || null;
+    if (activeChara) {
+      lines.push(
+        `Active Chara Dasha: ${activeChara.sign || activeChara.lord} (${getStart(activeChara)} to ${getEnd(activeChara) || "—"})`,
+      );
+    }
+  }
+
   // Active Yogas (names) & Present Doshas
   if (Array.isArray(s.yogas)) {
     const yogaNames = s.yogas
@@ -161,16 +319,31 @@ export function buildCoreNatalSummary(chart: any): string {
   }
 
   if (s.doshas && typeof s.doshas === "object") {
-    const presentDoshas = Object.entries(s.doshas)
-      .filter(([, v]: [string, any]) => v?.present)
-      .map(([k, v]: [string, any]) => `${k}${v?.severity ? ` (${v.severity})` : ""}`);
+    const doshaKeys = [
+      "kala_sarpa",
+      "manglik_lagna",
+      "manglik_moon",
+      "manglik_venus",
+      "pitru",
+      "guru_chandala",
+      "ganda_moola",
+      "kalathra_lagna",
+      "kalathra_moon",
+      "ghata",
+      "shrapit",
+    ];
+    const presentDoshas = doshaKeys
+      .filter((k) => {
+        const v = s.doshas[k];
+        return typeof v === "boolean" ? v : Boolean(v?.present ?? v?.has_dosha);
+      })
+      .map((k) => {
+        const v = s.doshas[k];
+        return v?.has_exceptions ? `${k} (cancelled by exception)` : k;
+      });
     if (presentDoshas.length > 0) {
       lines.push(`Present Doshas: ${presentDoshas.join(", ")}`);
     }
-  }
-
-  if (s.sade_sati?.active) {
-    lines.push(`Sade Sati: Active (${s.sade_sati.phase || "Ongoing"})`);
   }
 
   return lines.join("\n");
@@ -277,8 +450,8 @@ export function extractDomainAnalysis(chart: any, domainRaw: string): string {
     sections.push(formatHousesDetail(s, [1, 2, 6, 9, 10, 11]));
     const shadbala = formatShadbalaForPlanets(s, ["Sun", "Saturn", "Mercury", "Jupiter", "Mars"]);
     if (shadbala) sections.push(shadbala);
-    const amk = s.jaimini?.chara_karakas?.AmK?.planet;
-    const kl = s.jaimini?.karakamsha_lagna?.sign;
+    const amk = getKarakaPlanet(s.jaimini, "AmK");
+    const kl = s.jaimini?.karakamsha_lagna?.sign || s.jaimini?.karakamsa?.sign;
     if (amk || kl) {
       sections.push(
         `Jaimini Career Indicators: Amatyakaraka (AmK)=${amk || "?"}, Karakamsha Lagna=${kl || "?"}`,
@@ -291,7 +464,7 @@ export function extractDomainAnalysis(chart: any, domainRaw: string): string {
     sections.push(formatHousesDetail(s, [1, 2, 5, 7, 8, 11, 12]));
     const shadbala = formatShadbalaForPlanets(s, ["Venus", "Jupiter", "Moon", "Mars"]);
     if (shadbala) sections.push(shadbala);
-    const dk = s.jaimini?.chara_karakas?.DK?.planet;
+    const dk = getKarakaPlanet(s.jaimini, "DK");
     const ul = s.jaimini?.upapada_lagna?.sign;
     if (dk || ul) {
       sections.push(
@@ -307,11 +480,13 @@ export function extractDomainAnalysis(chart: any, domainRaw: string): string {
         "kalathra_moon",
         "shrapit",
       ]
-        .map((k) =>
-          s.doshas[k]?.present
-            ? `${k}: ${s.doshas[k]?.severity || s.doshas[k]?.description || "Present"}`
-            : "",
-        )
+        .map((k) => {
+          const v = s.doshas[k];
+          const active = typeof v === "boolean" ? v : Boolean(v?.present ?? v?.has_dosha);
+          return active
+            ? `${k}: ${v?.has_exceptions ? "cancelled by exception" : v?.severity || v?.description || "Present"}`
+            : "";
+        })
         .filter(Boolean);
       if (relDoshas.length > 0) sections.push(`Relationship Doshas: ${relDoshas.join(" | ")}`);
     }
@@ -347,7 +522,7 @@ export function extractDomainAnalysis(chart: any, domainRaw: string): string {
     sections.push(extractDivisionalChart(s, "D7"));
     sections.push("Key Progeny Houses (5th, 9th, 11th):");
     sections.push(formatHousesDetail(s, [5, 9, 11]));
-    const pk = s.jaimini?.chara_karakas?.PK?.planet;
+    const pk = getKarakaPlanet(s.jaimini, "PK");
     if (pk) sections.push(`Putrakaraka (PK): ${pk}`);
   } else if (domain === "property" || domain === "real_estate" || domain === "home") {
     sections.push("=== PROPERTY, HOME & VEHICLES CONTEXT (D1 + D4 + D16) ===");
@@ -361,8 +536,8 @@ export function extractDomainAnalysis(chart: any, domainRaw: string): string {
     sections.push(extractDivisionalChart(s, "D60"));
     sections.push("Key Spiritual Houses (1st, 5th, 8th, 9th, 12th):");
     sections.push(formatHousesDetail(s, [1, 5, 8, 9, 12]));
-    const ak = s.jaimini?.chara_karakas?.AK?.planet || s.jaimini?.atmakaraka;
-    const kl = s.jaimini?.karakamsha_lagna?.sign;
+    const ak = getKarakaPlanet(s.jaimini, "AK") || s.jaimini?.atmakaraka;
+    const kl = s.jaimini?.karakamsha_lagna?.sign || s.jaimini?.karakamsa?.sign;
     if (ak || kl) {
       sections.push(`Atmakaraka (AK)=${ak || "?"}, Karakamsha Lagna=${kl || "?"}`);
     }
@@ -383,27 +558,44 @@ export function extractDomainAnalysis(chart: any, domainRaw: string): string {
 
 export function extractDashaTimeline(chart: any, systemRaw = "both"): string {
   const s = sanitizeChartForAi(chart || {});
-  const system = String(systemRaw || "both").toLowerCase();
+  const system = String(systemRaw || "both").toLowerCase().trim();
   const now = new Date();
   const lines: string[] = [];
 
-  if ((system === "vimshottari" || system === "both") && Array.isArray(s.vimshottari_timeline)) {
+  const wantVim = ["vimshottari", "both", "all"].includes(system);
+  const wantChara = ["chara", "both", "all"].includes(system);
+  const wantAllExtra = ["all", "extra", "additional", "other"].includes(system);
+  const canonical = canonicalDashaSystemName(systemRaw);
+  const requestedExtra = wantAllExtra
+    ? Array.from(
+        new Set([
+          ...Object.keys(s.additional_dashas || {}),
+          ...EXTRA_DASHA_NAMES,
+        ]),
+      )
+    : canonical && canonical !== "Vimshottari" && canonical !== "Chara" && !wantVim && !wantChara
+      ? [canonical]
+      : [];
+
+  if (wantVim && Array.isArray(s.vimshottari_timeline)) {
     const activeIdx = s.vimshottari_timeline.findIndex((d: any) => isRangeActive(d, now));
     lines.push("Vimshottari Dasha Timeline:");
     s.vimshottari_timeline.forEach((md: any, idx: number) => {
       const isAct = idx === activeIdx;
-      lines.push(`  - ${md.lord}: ${getStart(md)} to ${getEnd(md)}${isAct ? " [ACTIVE]" : ""}`);
+      lines.push(
+        `  - ${md.lord}: ${getStart(md)} to ${getEnd(md) || "—"}${isAct ? " [ACTIVE]" : ""}`,
+      );
       if ((isAct || idx === activeIdx + 1) && Array.isArray(md.antardashas)) {
         for (const ad of md.antardashas) {
           const adAct = isAct && isRangeActive(ad, now);
           lines.push(
-            `      • ${md.lord}/${ad.lord}: ${getStart(ad)} to ${getEnd(ad)}${adAct ? " [ACTIVE]" : ""}`,
+            `      • ${md.lord}/${ad.lord}: ${getStart(ad)} to ${getEnd(ad) || "—"}${adAct ? " [ACTIVE]" : ""}`,
           );
           if (adAct && Array.isArray(ad.pratyantardashas)) {
             const pads = ad.pratyantardashas
               .map(
                 (p: any) =>
-                  `${p.lord} (${getStart(p)}..${getEnd(p)}${isRangeActive(p, now) ? "*" : ""})`,
+                  `${p.lord} (${getStart(p)}..${getEnd(p) || "—"}${isRangeActive(p, now) ? "*" : ""})`,
               )
               .join(", ");
             if (pads) lines.push(`        Pratyantardashas: ${pads}`);
@@ -413,11 +605,27 @@ export function extractDashaTimeline(chart: any, systemRaw = "both"): string {
     });
   }
 
-  if ((system === "chara" || system === "both") && Array.isArray(s.chara_dasha?.periods)) {
+  if (wantChara && Array.isArray(s.chara_dasha?.periods)) {
     lines.push("", "Jaimini Chara Dasha Timeline:");
     for (const p of s.chara_dasha.periods) {
       const act = isRangeActive(p, now) ? " [ACTIVE]" : "";
-      lines.push(`  - ${p.sign} (${p.duration_years}y): ${p.start_date} to ${p.end_date}${act}`);
+      const dur = p.duration_years != null ? ` (${p.duration_years}y)` : "";
+      lines.push(
+        `  - ${p.sign || p.lord}${dur}: ${getStart(p)} to ${getEnd(p) || "—"}${act}`,
+      );
+    }
+  }
+
+  for (const name of requestedExtra) {
+    const key = findExtraDashaKey(s.additional_dashas, name);
+    if (key) {
+      const block = formatDashaSystemBlock(`${name} Dasha Timeline`, s.additional_dashas[key]);
+      if (block) lines.push("", block);
+    } else if (requestedExtra.length === 1) {
+      lines.push(
+        "",
+        `${name} Dasha data is not embedded in this chart payload; compute it with the dasha engine first.`,
+      );
     }
   }
 
@@ -433,21 +641,74 @@ export function extractStrengthAndAshtakavarga(chart: any): string {
 
   if (Array.isArray(s.bhava_bala) && s.bhava_bala.length === 12) {
     sections.push(
-      `Bhava Bala (House 1-12 Strengths): ${s.bhava_bala
-        .map((v: number, i: number) => `H${i + 1}:${Number(v).toFixed(1)}`)
+      `Bhava Bala (House 1-12 Strengths, Shashtiamsas): ${s.bhava_bala
+        .map((v: any, i: number) => `H${i + 1}:${Number(v).toFixed(1)}`)
         .join(", ")}`,
     );
   }
 
-  if (
-    Array.isArray(s.ashtakavarga?.sarvashtakavarga) &&
-    s.ashtakavarga.sarvashtakavarga.length === 12
-  ) {
-    sections.push(
-      `Sarvashtakavarga (SAV Bindus by Sign): ${s.ashtakavarga.sarvashtakavarga
-        .map((v: number, i: number) => `${ZODIAC_SIGNS[i]}:${v}`)
-        .join(", ")}`,
-    );
+  if (s.ashtakavarga && typeof s.ashtakavarga === "object") {
+    const savMap = s.ashtakavarga.sav || {};
+    const savValues = ZODIAC_SIGNS.map((sign, idx) => {
+      const v =
+        savMap[sign] ??
+        savMap[ZODIAC_SHORT[sign]] ??
+        (Array.isArray(s.ashtakavarga.sarvashtakavarga)
+          ? s.ashtakavarga.sarvashtakavarga[idx]
+          : 0);
+      return `${sign}:${v}`;
+    });
+    sections.push(`Sarvashtakavarga (SAV bindus by sign): ${savValues.join(", ")}`);
+    if (s.ashtakavarga.bav && typeof s.ashtakavarga.bav === "object") {
+      const bavLines: string[] = ["Bhinnashtakavarga (BAV bindus by sign):"];
+      for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]) {
+        const row = s.ashtakavarga.bav[planet];
+        if (!row) continue;
+        bavLines.push(
+          `  ${planet}: ${ZODIAC_SIGNS.map((sign) => `${ZODIAC_SHORT[sign]}:${row[sign] ?? row[ZODIAC_SHORT[sign]] ?? 0}`).join(", ")}`,
+        );
+      }
+      if (bavLines.length > 1) sections.push(bavLines.join("\n"));
+    }
+    if (s.ashtakavarga.sodhita_bav && typeof s.ashtakavarga.sodhita_bav === "object") {
+      const sodhitaLines: string[] = ["Sodhita BAV (after trikona/ekadhipatya reduction):"];
+      for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]) {
+        const row = s.ashtakavarga.sodhita_bav[planet];
+        if (!row) continue;
+        sodhitaLines.push(
+          `  ${planet}: ${ZODIAC_SIGNS.map((sign) => `${ZODIAC_SHORT[sign]}:${row[sign] ?? row[ZODIAC_SHORT[sign]] ?? 0}`).join(", ")}`,
+        );
+      }
+      if (sodhitaLines.length > 1) sections.push(sodhitaLines.join("\n"));
+    }
+    if (s.ashtakavarga.sodhana_pindas && typeof s.ashtakavarga.sodhana_pindas === "object") {
+      sections.push(
+        `Sodhana Pindas: ${Object.entries<any>(s.ashtakavarga.sodhana_pindas)
+          .map(
+            ([planet, p]) =>
+              `${planet}(Rasi=${p?.rasi_pinda ?? 0}, Graha=${p?.graha_pinda ?? 0}, Sodhya=${p?.sodhya_pinda ?? 0})`,
+          )
+          .join("; ")}`,
+      );
+    }
+  }
+
+  if (s.upagrahas && typeof s.upagrahas === "object" && Object.keys(s.upagrahas).length > 0) {
+    const upLines = Object.entries<any>(s.upagrahas).map(([name, u]) => {
+      const deg = Number(u?.sign_degree ?? (Number(u?.longitude_deg) || 0) % 30).toFixed(2);
+      const nak = u?.nakshatra ? `, ${u.nakshatra}${u?.nakshatra_pada ? ` P${u.nakshatra_pada}` : ""}` : "";
+      return `  ${name}: ${u?.sign || "?"} ${deg}°${u?.house != null ? ` House ${u.house}` : ""}${nak}${u?.source ? ` [${u.source}]` : ""}`;
+    });
+    sections.push("Upagrahas:", ...upLines);
+  }
+
+  if (s.sphutas && typeof s.sphutas === "object" && Object.keys(s.sphutas).length > 0) {
+    const sphLines = Object.entries<any>(s.sphutas).map(([name, v]) => {
+      const deg = Number(v?.sign_degree ?? (Number(v?.longitude_deg) || 0) % 30).toFixed(2);
+      const nak = v?.nakshatra ? `, ${v.nakshatra}${v?.nakshatra_pada ? ` P${v.nakshatra_pada}` : ""}` : "";
+      return `  ${name}: ${v?.sign || "?"} ${deg}°${nak}`;
+    });
+    sections.push("Sphutas:", ...sphLines);
   }
 
   if (s.aspects?.graha_drishti && typeof s.aspects.graha_drishti === "object") {
@@ -456,7 +717,17 @@ export function extractStrengthAndAshtakavarga(chart: any): string {
         `  ${planet} aspects houses [${(d.aspected_houses || []).join(", ")}]${d.aspected_planets?.length ? ` & planets [${d.aspected_planets.join(", ")}]` : ""}`,
     );
     if (drishtiLines.length > 0) {
-      sections.push("Planetary Aspects (Graha Drishti):", ...drishtiLines);
+      sections.push(`Planetary Aspects (Graha Drishti):\n${drishtiLines.join("\n")}`);
+    }
+  }
+
+  if (s.aspects?.rasi_drishti && typeof s.aspects.rasi_drishti === "object") {
+    const rasiLines = Object.entries<any>(s.aspects.rasi_drishti).map(
+      ([sign, d]) =>
+        `  ${sign} aspects signs [${(d.aspected_signs || []).join(", ")}]${d.aspected_planets?.length ? ` & planets [${d.aspected_planets.join(", ")}]` : ""}`,
+    );
+    if (rasiLines.length > 0) {
+      sections.push(`Sign Aspects (Rasi Drishti):\n${rasiLines.join("\n")}`);
     }
   }
 
@@ -468,7 +739,119 @@ export function extractStrengthAndAshtakavarga(chart: any): string {
     );
   }
 
+  if (s.strength && typeof s.strength === "object") {
+    const strength = s.strength;
+    const vimshopakaSets: Array<[string, string]> = [
+      ["vimshopaka_shadvarga", "Shadvarga"],
+      ["vimshopaka_saptavarga", "Saptavarga"],
+      ["vimshopaka_dasavarga", "Dasavarga"],
+      ["vimshopaka_shodhasavarga", "Shodhasavarga"],
+    ];
+    const vimsLines: string[] = [];
+    for (const planet of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]) {
+      const parts = vimshopakaSets
+        .map(([key, label]) => {
+          const row = strength[key]?.[planet];
+          return row ? `${label}=${Number(row.score ?? 0).toFixed(2)}` : "";
+        })
+        .filter(Boolean);
+      if (parts.length > 0) vimsLines.push(`  ${planet}: ${parts.join(", ")}`);
+    }
+    if (vimsLines.length > 0) sections.push(`Vimshopaka Bala:\n${vimsLines.join("\n")}`);
+    const balaLines: string[] = [];
+    for (const [key, label] of [
+      ["panchavargeeya_bala", "Panchavargeeya"],
+      ["dwadasavargeeya_bala", "Dwadasavargeeya"],
+      ["harsha_bala", "Harsha"],
+    ] as Array<[string, string]>) {
+      const map = strength[key];
+      if (!map || typeof map !== "object") continue;
+      balaLines.push(
+        `  ${label}: ${Object.entries<any>(map)
+          .map(([planet, val]) => `${planet}:${Number(val).toFixed(2)}`)
+          .join(", ")}`,
+      );
+    }
+    if (Array.isArray(strength.bhava_drishti_bala) && strength.bhava_drishti_bala.length > 0) {
+      balaLines.push(
+        `  Bhava Drishti Bala: ${strength.bhava_drishti_bala
+          .map((r: any) => `H${r.house}:${Number(r.value).toFixed(2)}`)
+          .join(", ")}`,
+      );
+    }
+    if (balaLines.length > 0) sections.push(`Additional Balas:\n${balaLines.join("\n")}`);
+  }
+
+  if (Array.isArray(s.bhava_chalit?.houses) && s.bhava_chalit.houses.length > 0) {
+    const chalitLines = s.bhava_chalit.houses.map((h: any) => {
+      const fmt = (p: any) =>
+        p?.sign ? `${p.sign} ${Number(p.sign_degree ?? 0).toFixed(2)}°` : "?";
+      return `  House ${h.house}: Begin ${fmt(h.begin)}, Madhya ${fmt(h.madhya)}, End ${fmt(h.end)} | Planets: ${(h.planets || []).join(", ") || "None"}`;
+    });
+    sections.push(`Bhava Chalit (Bhava Madhya spans):\n${chalitLines.join("\n")}`);
+  }
+
+  if (s.longevity?.life_span_classification?.name) {
+    sections.push(
+      `Longevity Classification (Ayurdaya, calculation data only): ${s.longevity.life_span_classification.name} (code ${s.longevity.life_span_classification.code ?? "?"}, mode ${s.longevity.mode || "Intended"})`,
+    );
+  }
+
   return sections.join("\n\n") || "Strength and Ashtakavarga data not available.";
+}
+
+export function extractSphutasAndUpagrahas(chart: any): string {
+  const s = sanitizeChartForAi(chart || {});
+  const sections: string[] = [];
+  if (s.upagrahas && typeof s.upagrahas === "object" && Object.keys(s.upagrahas).length > 0) {
+    const lines = Object.entries<any>(s.upagrahas).map(([name, u]) => {
+      const deg = Number(u?.sign_degree ?? (Number(u?.longitude_deg) || 0) % 30).toFixed(2);
+      const nak = u?.nakshatra ? `, ${u.nakshatra}${u?.nakshatra_pada ? ` P${u.nakshatra_pada}` : ""}` : "";
+      return `  ${name}: ${u?.sign || "?"} ${deg}°${u?.house != null ? ` House ${u.house}` : ""}${nak}${u?.source ? ` [${u.source}]` : ""}`;
+    });
+    sections.push("Upagrahas:", ...lines);
+  }
+  if (s.sphutas && typeof s.sphutas === "object" && Object.keys(s.sphutas).length > 0) {
+    const lines = Object.entries<any>(s.sphutas).map(([name, v]) => {
+      const deg = Number(v?.sign_degree ?? (Number(v?.longitude_deg) || 0) % 30).toFixed(2);
+      const nak = v?.nakshatra ? `, ${v.nakshatra}${v?.nakshatra_pada ? ` P${v.nakshatra_pada}` : ""}` : "";
+      return `  ${name}: ${v?.sign || "?"} ${deg}°${nak}`;
+    });
+    sections.push("Sphutas:", ...lines);
+  }
+  if (s.sphutas_meta?.gulika_source) {
+    sections.push(`Gulika source tier: ${s.sphutas_meta.gulika_source}`);
+  }
+  return sections.join("\n\n") || "Sphutas and upagrahas data not available.";
+}
+
+async function computeExtraDashaForChat(
+  chart: any,
+  system: string,
+  origin?: string,
+): Promise<string> {
+  const raw = chart || {};
+  const location = raw.location || {};
+  const birthData = {
+    date: raw.birth_date,
+    time: raw.birth_time || "12:00",
+    city: raw.city || location.city || "Custom",
+    lat: Number(raw.latitude ?? location.lat ?? raw.lat),
+    lon: Number(raw.longitude ?? location.lon ?? raw.lon),
+    timezone: Number(raw.timezone ?? location.tz ?? 5.5),
+  };
+  if (!birthData.date || !Number.isFinite(birthData.lat) || !Number.isFinite(birthData.lon)) {
+    return `${system} dasha unavailable: birth details missing from chart payload.`;
+  }
+  if (origin) setWasmBaseUrl(origin);
+  try {
+    const res = normalizeDashaResponse(
+      await computeClientExtraDasha(birthData, raw.profile, system),
+    );
+    return formatDashaSystemBlock(`${system} Dasha Timeline`, res) || `${system} dasha returned no periods.`;
+  } catch (e: any) {
+    return `${system} dasha calculation unavailable: ${e?.message || "engine error"}`;
+  }
 }
 
 export async function fetchLiveTransitsForChat(
@@ -585,14 +968,21 @@ export const GEMINI_ASTRO_TOOLS = [
       {
         name: "get_dasha_timeline",
         description:
-          "Fetches the complete Vimshottari Mahadasha, Antardasha, active Pratyantardashas, and Jaimini Chara Dasha periods for timing predictions.",
+          "Fetches complete dasha timelines: Vimshottari (Mahadasha, Antardasha, active Pratyantardashas), Jaimini Chara Dasha, and the additional Rust-engine systems Yogini, Ashtottari, Kalachakra, and Narayana.",
         parameters: {
           type: "OBJECT",
           properties: {
             system: {
               type: "STRING",
-              enum: ["vimshottari", "chara", "both"],
-              description: "Dasha system to fetch.",
+              enum: [
+                "vimshottari",
+                "chara",
+                "both",
+                "all",
+                ...ALL_DASHA_SYSTEMS,
+              ],
+              description:
+                "Dasha system to fetch (case-insensitive): any Rust-engine Graha/Rasi/Annual dasha, Vimshottari, Chara, both, all, or a specific system like Yogini, Ashtottari, Kalachakra, Narayana, Mudda, VarshaVimsottari.",
             },
           },
           required: ["system"],
@@ -601,7 +991,16 @@ export const GEMINI_ASTRO_TOOLS = [
       {
         name: "get_strength_and_ashtakavarga",
         description:
-          "Fetches full Shadbala (planetary strength in Rupas), Bhava Bala (12-house strengths), Sarvashtakavarga bindus, Graha Drishti (aspects), and Graha Yuddha.",
+          "Fetches full Shadbala (planetary strength in Rupas), Bhava Bala (12-house strengths), Vimshopaka Bala (Shadvarga/Saptavarga/Dasavarga/Shodhasavarga), Panchavargeeya/Dwadasavargeeya/Harsha/Bhava Drishti balas, Ashtakavarga SAV/BAV/Sodhita BAV/Sodhana Pindas, Bhava Chalit spans, Graha/Rasi Drishti aspects, Graha Yuddha, Upagrahas, Sphuta points, and Ayurdaya longevity classification.",
+        parameters: {
+          type: "OBJECT",
+          properties: {},
+        },
+      },
+      {
+        name: "get_sphutas_and_upagrahas",
+        description:
+          "Fetches all Sphuta points (Deha, Jeeva, Beeja, Kshetra, Mrityu, Tri, Chatur, Pancha, Prana, Tithi, Yoga, Yogi, Avayogi, etc.) and Upagrahas (Gulika, Maandi, Dhuma, Vyatipaata, Parivesha, Indrachaapa, Upaketu) with signs, degrees, nakshatras, and houses.",
         parameters: {
           type: "OBJECT",
           properties: {},
@@ -636,10 +1035,28 @@ export async function executeAstroToolCall(
       return extractDomainAnalysis(chart, args?.domain);
     case "get_divisional_chart":
       return extractDivisionalChart(chart, args?.varga);
-    case "get_dasha_timeline":
-      return extractDashaTimeline(chart, args?.system);
+    case "get_dasha_timeline": {
+      const systemRaw = String(args?.system || "both");
+      const canonical = canonicalDashaSystemName(systemRaw);
+      const isSpecial = ["both", "all", "vimshottari", "chara", "extra", "additional", "other"].includes(
+        systemRaw.toLowerCase().trim(),
+      );
+      if (
+        canonical &&
+        !isSpecial &&
+        canonical !== "Vimshottari" &&
+        canonical !== "Chara" &&
+        !findExtraDashaKey(chart?.additional_dashas, canonical)
+      ) {
+        return await computeExtraDashaForChat(chart, canonical, origin);
+      }
+      const passSystem = canonical && !isSpecial ? canonical : systemRaw;
+      return extractDashaTimeline(chart, passSystem);
+    }
     case "get_strength_and_ashtakavarga":
       return extractStrengthAndAshtakavarga(chart);
+    case "get_sphutas_and_upagrahas":
+      return extractSphutasAndUpagrahas(chart);
     case "get_live_transits":
       return await fetchLiveTransitsForChat(chart, args?.date, origin);
     default:
@@ -665,9 +1082,17 @@ export function formatToolStatusLabel(
     } else if (c.name === "get_divisional_chart") {
       labels.add(`${String(c.args?.varga || "Varga").toUpperCase()} Chart`);
     } else if (c.name === "get_dasha_timeline") {
-      labels.add("Dasha Timeline");
+      const rawSys = String(c.args?.system || "both");
+      const canonical = canonicalDashaSystemName(rawSys);
+      if (canonical && !["Vimshottari", "Chara"].includes(canonical)) {
+        labels.add(`${canonical} Dasha`);
+      } else {
+        labels.add("Dasha Timeline");
+      }
     } else if (c.name === "get_strength_and_ashtakavarga") {
-      labels.add("Shadbala & Ashtakavarga");
+      labels.add("Shadbala, Ashtakavarga & Sphutas");
+    } else if (c.name === "get_sphutas_and_upagrahas") {
+      labels.add("Sphutas & Upagrahas");
     } else if (c.name === "get_live_transits") {
       labels.add("Live Gochar Transits");
     }
@@ -698,11 +1123,17 @@ export function detectFallbackContexts(chart: any, question: string): string {
   if (/(study|education|exam|degree|college|school|learn)/.test(q)) {
     blocks.push(extractDomainAnalysis(chart, "education"));
   }
-  if (/(when|timing|year|month|next|future|202|dasha|transit|sade|saturn|jupiter)/.test(q)) {
+  if (/(yogini|ashtottari|kalachakra|narayana)/.test(q)) {
+    blocks.push(extractDashaTimeline(chart, "all"));
+  } else if (/(when|timing|year|month|next|future|202|dasha|transit|sade|saturn|jupiter)/.test(q)) {
     blocks.push(extractDashaTimeline(chart, "both"));
+  }
+  if (/(ashtakavarga|sav|bav|shadbala|bhava bala|sphuta|upagraha|gulika|maandi|strength)/.test(q)) {
+    blocks.push(extractStrengthAndAshtakavarga(chart));
   }
   if (blocks.length === 0) {
     blocks.push(extractDivisionalChart(chart, "D9"), extractDashaTimeline(chart, "vimshottari"));
   }
   return blocks.join("\n\n");
 }
+
