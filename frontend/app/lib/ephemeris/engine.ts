@@ -199,18 +199,18 @@ export async function initVedicWasm(): Promise<any> {
   if (wasmInitPromise) return wasmInitPromise;
 
   wasmInitPromise = (async () => {
-    const wasmModule = await import("../wasm/vedic_wasm.js");
+    const wasmModule = await import("../wasm/jyotish_wasm.js");
     const initWasm = wasmModule.default;
     if (precompiledVedicModule) {
       await initWasm(precompiledVedicModule);
     } else if (typeof window !== "undefined") {
-      await initWasm("/vedic_wasm_bg.wasm");
+      await initWasm("/jyotish_wasm_bg.wasm");
     } else if (customWasmBaseUrl) {
-      const res = await fetch(`${customWasmBaseUrl}/vedic_wasm_bg.wasm`, {
+      const res = await fetch(`${customWasmBaseUrl}/jyotish_wasm_bg.wasm`, {
         headers: { "User-Agent": "Mozilla/5.0" },
       });
       if (!res.ok) {
-        throw new Error(`Failed to fetch vedic_wasm_bg.wasm (${res.status})`);
+        throw new Error(`Failed to fetch jyotish_wasm_bg.wasm (${res.status})`);
       }
       const buf = await res.arrayBuffer();
       await initWasm(buf);
@@ -221,6 +221,200 @@ export async function initVedicWasm(): Promise<any> {
   })();
 
   return wasmInitPromise;
+}
+
+const SIGN_CODE_TO_FULL: Record<string, string> = {
+  Ar: "Aries",
+  Ta: "Taurus",
+  Ge: "Gemini",
+  Cn: "Cancer",
+  Le: "Leo",
+  Vi: "Virgo",
+  Li: "Libra",
+  Sc: "Scorpio",
+  Sg: "Sagittarius",
+  Cp: "Capricorn",
+  Aq: "Aquarius",
+  Pi: "Pisces",
+};
+
+function expandSignCode(s: any): string {
+  if (typeof s !== "string") return "";
+  return SIGN_CODE_TO_FULL[s.trim()] || s;
+}
+
+function createBrowserSwissProvider(swe: any, ayanamsa?: string, nodeType?: string) {
+  const setSidMode = swe.cwrap("swe_set_sid_mode_wrap", null, ["number", "number", "number"]);
+  const getAyanamsa = swe.cwrap("swe_get_ayanamsa_ut_wrap", "number", ["number"]);
+  const { sidMode, isSidereal } = ayanamsaToSidMode(ayanamsa);
+  if (isSidereal) {
+    setSidMode(sidMode, 0, 0);
+  }
+  const planetFlags = isSidereal ? CALC_FLAGS : SEFLG_SPEED | SEFLG_SWIEPH;
+  const useTrueNode = (nodeType || "mean").trim().toLowerCase() === "true";
+  const bodyIds = [
+    SE_SUN,
+    SE_MOON,
+    SE_MARS,
+    SE_MERCURY,
+    SE_JUPITER,
+    SE_VENUS,
+    SE_SATURN,
+    useTrueNode ? SE_TRUE_NODE : SE_MEAN_NODE,
+  ];
+
+  const calcLonSpeed = (jdUt: number, planet: number): [number, number] => {
+    if (planet === 8) {
+      const [lon, spd] = calcLonSpeed(jdUt, 7);
+      return [((lon + 180) % 360 + 360) % 360, spd];
+    }
+    const body = bodyIds[planet];
+    if (body === undefined) throw new Error(`Unknown planet id: ${planet}`);
+    const xxPtr = swe._malloc(6 * 8);
+    const serrPtr = swe._malloc(256);
+    try {
+      swe.ccall(
+        "swe_calc_ut_wrap",
+        "number",
+        ["number", "number", "number", "number", "number"],
+        [jdUt, body, planetFlags, xxPtr, serrPtr],
+      );
+      const lon = swe.getValue(xxPtr, "double");
+      const spd = swe.getValue(xxPtr + 24, "double");
+      return [((lon % 360) + 360) % 360, spd];
+    } finally {
+      swe._free(xxPtr);
+      swe._free(serrPtr);
+    }
+  };
+
+  return {
+    planetLongitude(jdUt: number, planet: number): number {
+      return calcLonSpeed(jdUt, planet)[0];
+    },
+    planetLongitudeAndSpeed(jdUt: number, planet: number): [number, number] {
+      return calcLonSpeed(jdUt, planet);
+    },
+    houses(jdUt: number, lat: number, lon: number, hsys: number) {
+      const xxPtr = swe._malloc(6 * 8);
+      const serrPtr = swe._malloc(256);
+      const cuspsPtr = swe._malloc(13 * 8);
+      const ascmcPtr = swe._malloc(10 * 8);
+      try {
+        let nutLon = 0;
+        if (isSidereal) {
+          swe.ccall(
+            "swe_calc_ut_wrap",
+            "number",
+            ["number", "number", "number", "number", "number"],
+            [jdUt, -1, 0, xxPtr, serrPtr],
+          );
+          nutLon = swe.getValue(xxPtr + 16, "double");
+        }
+        const ayanamsaVal = isSidereal ? getAyanamsa(jdUt) : 0.0;
+        swe.ccall(
+          "swe_houses_wrap",
+          "number",
+          ["number", "number", "number", "number", "number", "number"],
+          [jdUt, lat, lon, hsys, cuspsPtr, ascmcPtr],
+        );
+        const toSid = (deg: number) =>
+          isSidereal ? (((deg - nutLon - ayanamsaVal) % 360) + 360) % 360 : ((deg % 360) + 360) % 360;
+        const ascendant = toSid(swe.getValue(ascmcPtr, "double"));
+        const mc = toSid(swe.getValue(ascmcPtr + 8, "double"));
+        const cusps: number[] = [];
+        for (let i = 1; i <= 12; i++) {
+          cusps.push(toSid(swe.getValue(cuspsPtr + i * 8, "double")));
+        }
+        return { ascendant, mc, cusps };
+      } finally {
+        swe._free(xxPtr);
+        swe._free(serrPtr);
+        swe._free(cuspsPtr);
+        swe._free(ascmcPtr);
+      }
+    },
+  };
+}
+
+export async function getWasmEngine(ayanamsa?: string, nodeType?: string): Promise<any> {
+  const [swe, wasm] = await Promise.all([initSwissEphemeris(), initVedicWasm()]);
+  const provider = createBrowserSwissProvider(swe, ayanamsa, nodeType);
+  return new wasm.WasmEngine(provider);
+}
+
+function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
+  if (!raw || typeof raw !== "object") return raw;
+  if (raw.ascendant?.sign) {
+    raw.ascendant.sign = expandSignCode(raw.ascendant.sign);
+  }
+  if (Array.isArray(raw.planetary_table)) {
+    raw.planetary_table = raw.planetary_table.map((p: any) => ({
+      ...p,
+      sign: expandSignCode(p.sign),
+      navamsa_sign: expandSignCode(p.navamsa_sign),
+      pada: p.nakshatra_pada ?? p.pada ?? 1,
+    }));
+  }
+  if (raw.divisional_charts && typeof raw.divisional_charts === "object") {
+    for (const vargaKey of Object.keys(raw.divisional_charts)) {
+      const varga = raw.divisional_charts[vargaKey];
+      if (varga && typeof varga === "object") {
+        for (const hKey of Object.keys(varga)) {
+          if (varga[hKey]?.sign) {
+            varga[hKey].sign = expandSignCode(varga[hKey].sign);
+          }
+        }
+      }
+    }
+    raw.chart_data = raw.divisional_charts.D1 || raw.chart_data || {};
+    raw.navamsa_chart = raw.divisional_charts.D9 || raw.navamsa_chart || {};
+  }
+  if (raw.moon && typeof raw.moon === "object") {
+    const moonSign = expandSignCode(raw.moon.sign);
+    raw.moon.sign = moonSign;
+    raw.moon_intelligence = {
+      ...raw.moon,
+      sign: moonSign,
+      rashi: moonSign,
+      pada: raw.moon.nakshatra_pada ?? raw.moon.pada ?? 1,
+    };
+  }
+  if (raw.panchanga && typeof raw.panchanga === "object") {
+    if (!raw.panchanga.paksha && raw.panchanga.tithi?.paksha) {
+      raw.panchanga.paksha = raw.panchanga.tithi.paksha;
+    }
+    if (!raw.panchanga.masa && raw.panchanga.lunar_month?.name) {
+      raw.panchanga.masa = raw.panchanga.lunar_month.name;
+    }
+  }
+  if (raw.yogas?.yogas_engine_raw?.classical_yogas && !Array.isArray(raw.yogas)) {
+    raw.yogas_raw = raw.yogas;
+    raw.yogas = raw.yogas.yogas_engine_raw.classical_yogas.map((y: any) => ({
+      ...y,
+      name: String(y.name || "Yoga")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase()),
+      description: Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : "",
+    }));
+  }
+  if (!raw.shadbala && raw.strength?.shadbala && typeof raw.strength.shadbala === "object") {
+    const planet_balas: Record<string, any> = {};
+    for (const [k, v] of Object.entries<any>(raw.strength.shadbala)) {
+      planet_balas[k] = {
+        ...v,
+        strength_ratio: v.strength_ratio ?? v.strength_ratio_raw ?? 1.0,
+      };
+    }
+    raw.shadbala = { planet_balas };
+  }
+  raw.city = birth.city || raw.location?.city || "";
+  raw.latitude = Number(birth.lat);
+  raw.longitude = Number(birth.lon);
+  raw.timezone = tz;
+  raw.birth_date = birth.date;
+  raw.birth_time = birth.time;
+  return raw;
 }
 
 /**
@@ -470,288 +664,91 @@ function calculateSwissSunriseSunset(
  * Compute Vedic Chart in the browser using WASM
  */
 export async function computeClientChart(data: any): Promise<any> {
-  const [swe, wasm] = await Promise.all([initSwissEphemeris(), initVedicWasm()]);
-
   if (typeof data?.date !== "string" || typeof data?.time !== "string") {
     throw new Error("Invalid date/time input.");
   }
-  const tz = Number(data.timezone ?? 5.5);
+  const tz = Number(data.timezone ?? data.timezone_offset_hours ?? 5.5);
   const lat = Number(data.lat);
   const lon = Number(data.lon);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error("Invalid latitude.");
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error("Invalid longitude.");
   if (!Number.isFinite(tz) || tz < -24 || tz > 24) throw new Error("Invalid timezone offset.");
 
-  const { jdUT, year, month, day } = getJulianDayUT(data.date, data.time, tz);
-
-  // Set Ayanamsa mode matching backend_rust::swiss::ayanamsa_to_sid_mode
-  const setSidMode = swe.cwrap("swe_set_sid_mode_wrap", null, ["number", "number", "number"]);
-  const getAyanamsa = swe.cwrap("swe_get_ayanamsa_ut_wrap", "number", ["number"]);
-  const { sidMode, isSidereal } = ayanamsaToSidMode(data.profile?.ayanamsa);
-  if (isSidereal) {
-    setSidMode(sidMode, 0, 0);
-  }
-
-  const ayanamsa = isSidereal ? getAyanamsa(jdUT) : 0.0;
-  const planetFlags = isSidereal ? CALC_FLAGS : SEFLG_SPEED | SEFLG_SWIEPH;
-
-  // Calculate Planetary Coordinates buffer (also used to read SE_ECL_NUT nutation)
-  const xxPtr = swe._malloc(6 * 8);
-  const serrPtr = swe._malloc(256);
-  let cuspsPtr: number | null = null;
-  let ascmcPtr: number | null = null;
-  let cuspsSidereal: number[] = [];
-  let rawPlanets: Array<{ name: string; longitude: number; speed: number }> = [];
-  let currentSaturnLon = 0.0;
-  let ascSidereal = 0.0;
-
-  let nutLon = 0.0;
-
-  try {
-  if (isSidereal) {
-    swe.ccall(
-      "swe_calc_ut_wrap",
-      "number",
-      ["number", "number", "number", "number", "number"],
-      [jdUT, -1, 0, xxPtr, serrPtr],
-    );
-    nutLon = swe.getValue(xxPtr + 16, "double");
-  }
-
-  // Calculate Houses & Ascendant matching backend_rust::swiss::house_system_to_hsys
-  const houseSysCode = houseSystemToHsys(data.profile?.house_system);
-  cuspsPtr = swe._malloc(13 * 8);
-  ascmcPtr = swe._malloc(10 * 8);
-
-  swe.ccall(
-    "swe_houses_wrap",
-    "number",
-    ["number", "number", "number", "number", "number", "number"],
-    [jdUT, lat, lon, houseSysCode, cuspsPtr, ascmcPtr],
-  );
-
-  const ascTropical = swe.getValue(ascmcPtr!, "double");
-  ascSidereal = isSidereal
-    ? (((ascTropical - nutLon - ayanamsa) % 360) + 360) % 360
-    : ((ascTropical % 360) + 360) % 360;
-
-  cuspsSidereal = [];
-  for (let i = 1; i <= 12; i++) {
-    const cuspTropical = swe.getValue(cuspsPtr! + i * 8, "double");
-    cuspsSidereal.push(
-      isSidereal
-        ? (((cuspTropical - nutLon - ayanamsa) % 360) + 360) % 360
-        : ((cuspTropical % 360) + 360) % 360,
-    );
-  }
-
-  const useTrueNode = (data.profile?.node_type || "mean").trim().toLowerCase() === "true";
-  const planetsToCalc = [
-    { name: "Sun", id: SE_SUN },
-    { name: "Moon", id: SE_MOON },
-    { name: "Mars", id: SE_MARS },
-    { name: "Mercury", id: SE_MERCURY },
-    { name: "Jupiter", id: SE_JUPITER },
-    { name: "Venus", id: SE_VENUS },
-    { name: "Saturn", id: SE_SATURN },
-    { name: "Rahu", id: useTrueNode ? SE_TRUE_NODE : SE_MEAN_NODE },
-  ];
-
-  let sunLon = 0;
-
-  for (const p of planetsToCalc) {
-    swe.ccall(
-      "swe_calc_ut_wrap",
-      "number",
-      ["number", "number", "number", "number", "number"],
-      [jdUT, p.id, planetFlags, xxPtr, serrPtr],
-    );
-    const lonVal = swe.getValue(xxPtr, "double");
-    const speed = swe.getValue(xxPtr + 24, "double");
-
-    if (p.name === "Sun") sunLon = lonVal;
-
-    rawPlanets.push({
-      name: p.name,
-      longitude: lonVal,
-      speed: speed,
-    });
-  }
-
-  // Calculate today's Saturn for Sade Sati
-  const now = new Date();
-  const nowJd = getJulianDayUT(
-    `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`,
-    "12:00:00",
-    tz,
-  ).jdUT;
-
-  swe.ccall(
-    "swe_calc_ut_wrap",
-    "number",
-    ["number", "number", "number", "number", "number"],
-    [nowJd, SE_SATURN, planetFlags, xxPtr, serrPtr],
-  );
-  currentSaturnLon = swe.getValue(xxPtr, "double");
-  } finally {
-    if (cuspsPtr !== null) swe._free(cuspsPtr);
-    if (ascmcPtr !== null) swe._free(ascmcPtr);
-    swe._free(xxPtr);
-    swe._free(serrPtr);
-  }
-
-  // Exact Swiss Ephemeris Sunrise & Sunset (matching swe_rise_trans)
-  const { sunriseJd, sunsetJd, nextSunriseJd } = calculateSwissSunriseSunset(
-    swe,
-    year,
-    month,
-    day,
-    lat,
-    lon,
-    tz,
-  );
-
-  // Compute classical Hindu Lunar Month Index using precise New Moon calculation
-  const { lunarMonth: amantaMasaIdx, isLeap: amantaIsAdhik } = getLunarMonthInfo(swe, jdUT, false);
-  const { lunarMonth: purnimantaMasaIdx } = getLunarMonthInfo(swe, jdUT, true);
-
-  // Build CoreChartInput for vedic_wasm
-  const coreInput = {
-    date: data.date,
-    time: data.time,
-    lat: lat,
-    lon: lon,
-    timezone: tz,
-    city: data.city || "",
-    timezone_name: null,
-    ascendant_degree: ascSidereal,
-    ayanamsa_value: ayanamsa,
-    house_cusps: cuspsSidereal,
-    planets: rawPlanets,
-    profile: data.profile || {
-      ayanamsa: "Lahiri",
-      node_type: "Mean",
-      house_system: "WholeSign",
-      dasha_year: "365.25",
-    },
-    current_saturn_longitude: currentSaturnLon,
-    sunrise_jd: sunriseJd,
-    sunset_jd: sunsetJd,
-    next_sunrise_jd: nextSunriseJd,
-    jd_ut: jdUT,
-    amanta_month: amantaMasaIdx,
-    purnimanta_month: purnimantaMasaIdx,
-    is_adhika_month: amantaIsAdhik,
+  const profile = data.profile || {
+    ayanamsa: "Lahiri",
+    node_type: "Mean",
+    house_system: "WholeSign",
+    dasha_year: "MeanSidereal365.256364",
+    dasha_start: "birth",
   };
-
-  const chartJson = wasm.compute_chart_wasm(JSON.stringify(coreInput));
-  const parsedChart = JSON.parse(chartJson);
-  parsedChart.raw_planets = rawPlanets;
-  parsedChart.sunriseJd = sunriseJd;
-  parsedChart.sunsetJd = sunsetJd;
-  parsedChart.nextSunriseJd = nextSunriseJd;
-  parsedChart.jdUT = jdUT;
-
-  // Saṅkrānti detection between today's sunrise and tomorrow's sunrise
-  const sankrantiInfo = checkDaySankranti(swe, sunriseJd, nextSunriseJd);
-  if (sankrantiInfo && parsedChart.panchanga) {
-    let sankrantiLabel = `${sankrantiInfo.signName} Sankranti`;
-    if (sankrantiInfo.signName === "Capricorn") {
-      sankrantiLabel = "Makar Sankranti / Pongal / Uttarayana";
-    } else if (sankrantiInfo.signName === "Aries") {
-      sankrantiLabel = "Mesha Sankranti / Vaisakhi / Solar New Year";
-    } else if (sankrantiInfo.signName === "Cancer") {
-      sankrantiLabel = "Karka Sankranti / Dakshinayana";
-    } else if (sankrantiInfo.signName === "Libra") {
-      sankrantiLabel = "Tula Sankranti";
-    }
-    parsedChart.panchanga.is_sankranti = true;
-    if (!parsedChart.panchanga.vrats) parsedChart.panchanga.vrats = [];
-    if (!parsedChart.panchanga.vrats.includes(sankrantiLabel)) {
-      parsedChart.panchanga.vrats.push(sankrantiLabel);
-    }
-    if (!parsedChart.panchanga.festival) {
-      parsedChart.panchanga.festival = sankrantiLabel;
-    }
+  const engine = await getWasmEngine(profile.ayanamsa, profile.node_type);
+  try {
+    const req = {
+      birth_data: {
+        date: data.date,
+        time: data.time,
+        city: data.city || "Custom",
+        lat,
+        lon,
+        timezone_offset_hours: tz,
+      },
+      profile,
+    };
+    const raw = JSON.parse(engine.chartComplete(JSON.stringify(req)));
+    return normalizeChartForWeb(raw, data, tz);
+  } finally {
+    engine.free?.();
   }
+}
 
-  if (parsedChart.panchanga?.festival) {
-    if (!parsedChart.panchanga.vrats) parsedChart.panchanga.vrats = [];
-    if (!parsedChart.panchanga.vrats.includes(parsedChart.panchanga.festival)) {
-      parsedChart.panchanga.vrats.push(parsedChart.panchanga.festival);
-    }
+export async function computeClientCompatibility(payload: any): Promise<any> {
+  const engine = await getWasmEngine("Lahiri", "Mean");
+  try {
+    const normSide = (side: any) => {
+      const b = side?.birth_data || side || {};
+      return {
+        birth_data: {
+          date: b.date,
+          time: b.time,
+          city: b.city || "Custom",
+          lat: Number(b.lat),
+          lon: Number(b.lon),
+          timezone_offset_hours: Number(b.timezone_offset_hours ?? b.timezone ?? 5.5),
+        },
+      };
+    };
+    const req = {
+      boy: normSide(payload.boy),
+      girl: normSide(payload.girl),
+      method: payload.method || "North",
+    };
+    return JSON.parse(engine.compatibility(JSON.stringify(req)));
+  } finally {
+    engine.free?.();
   }
-
-  return parsedChart;
 }
 
 /**
- * Compute Guna Milan in the browser using WASM
- */
-export async function computeClientGunaMilan(
-  boyNakshatra: number,
-  boyPada: number,
-  girlNakshatra: number,
-  girlPada: number,
-  method: string = "ashtakoota",
-): Promise<any> {
-  const wasm = await initVedicWasm();
-  const resultJson = wasm.calculate_guna_milan_wasm(
-    boyNakshatra,
-    boyPada,
-    girlNakshatra,
-    girlPada,
-    method,
-  );
-  return JSON.parse(resultJson);
-}
-
-/**
- * Compute Muhurtha in the browser using WASM
+ * Compute Muhurtha in the browser using jyotish-wasm
  */
 export async function computeClientMuhurtha(payload: any): Promise<any> {
-  const wasm = await initVedicWasm();
-
-  const chartRes = await computeClientChart({
-    date: payload.date,
-    time: payload.time,
-    lat: payload.lat,
-    lon: payload.lon,
-    timezone: payload.timezone,
-    city: "",
-  });
-
-  const muhurthaInput = {
-    chart_input: {
+  const engine = await getWasmEngine("Lahiri", "Mean");
+  try {
+    const req = {
       date: payload.date,
       time: payload.time,
-      lat: payload.lat,
-      lon: payload.lon,
-      timezone: payload.timezone,
-      city: "",
-      timezone_name: null,
-      ascendant_degree: chartRes.ascendant.degree,
-      ayanamsa_value: chartRes.panchanga?.ayanamsha || 24.0,
-      house_cusps: chartRes.house_cusps || [],
-      planets: chartRes.raw_planets || [],
-      profile: null,
-      current_saturn_longitude: null,
-      sunrise_jd: chartRes.sunriseJd || null,
-      sunset_jd: chartRes.sunsetJd || null,
-      next_sunrise_jd: chartRes.nextSunriseJd || null,
-      jd_ut: chartRes.jdUT || null,
-      amanta_month: null,
-      purnimanta_month: null,
-      is_adhika_month: null,
-    },
-    activity: payload.activity || "general",
-    direction: payload.direction || null,
-    birth_moon_nakshatra: payload.birth_moon_nakshatra || null,
-    birth_moon_sign: payload.birth_moon_sign || null,
-  };
-
-  const resJson = wasm.calculate_muhurtha_wasm(JSON.stringify(muhurthaInput));
-  return JSON.parse(resJson);
+      lat: Number(payload.lat),
+      lon: Number(payload.lon),
+      timezone_offset_hours: Number(payload.timezone_offset_hours ?? payload.timezone ?? 5.5),
+      activity: String(payload.activity || "general").toLowerCase(),
+      direction: payload.direction || undefined,
+      birth_moon_nakshatra: payload.birth_moon_nakshatra || undefined,
+      birth_moon_sign: payload.birth_moon_sign || undefined,
+    };
+    return JSON.parse(engine.muhurthaEvaluate(JSON.stringify(req)));
+  } finally {
+    engine.free?.();
+  }
 }
 
 const MASA_NAMES = [
@@ -1111,8 +1108,6 @@ export async function computeClientCalendar(payload: {
   masa_type?: string;
   is_adhik?: boolean;
 }): Promise<any> {
-  const swe = await initSwissEphemeris();
-
   const year = Number(payload.year);
   const month = Number(payload.month);
   const lat = Number(payload.lat);
@@ -1123,278 +1118,25 @@ export async function computeClientCalendar(payload: {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error("Invalid latitude.");
   if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error("Invalid longitude.");
   if (!Number.isFinite(tz) || tz < -24 || tz > 24) throw new Error("Invalid timezone offset.");
-  const tradition = (payload.tradition || "gujarat").toLowerCase();
-  const isLunarView = (payload.view_mode || "lunar").toLowerCase() === "lunar";
-  const isAdhikTarget = payload.is_adhik ?? payload.masa_type === "adhik";
 
-  const isPurnimanta = tradition === "purnimanta" || tradition === "north";
-  const isGujarat = tradition === "gujarat";
-
-  // Pre-calculate full year lunar cycles
-  const cycles = getYearLunarCycles(swe, year, tradition, lat, lon, tz);
-
-  const yearCycles = cycles.filter(
-    (c) =>
-      c.startDate.year === year ||
-      (c.startDate.year === year - 1 && c.masaIndex >= 10 && isPurnimanta),
-  );
-
-  const seen = new Set<string>();
-  const availableMasas: Array<{
-    index: number;
-    name: string;
-    is_adhik: boolean;
-    masa_type: string;
-    masa_id: string;
-  }> = [];
-
-  for (const c of yearCycles) {
-    const key = `${c.masaIndex}_${c.isAdhik}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      const mName = MASA_NAMES[c.masaIndex] || "Chaitra";
-      const mType = c.isAdhik ? "adhik" : c.isNija ? "nija" : "regular";
-      availableMasas.push({
-        index: c.masaIndex,
-        name: mName,
-        is_adhik: c.isAdhik,
-        masa_type: mType,
-        masa_id: `${year}_${mName.toLowerCase()}_${mType}`,
-      });
-    }
+  const engine = await getWasmEngine("Lahiri", "Mean");
+  try {
+    const req = {
+      year,
+      month,
+      lat,
+      lon,
+      timezone_offset_hours: tz,
+      tradition: payload.tradition || "gujarat",
+      view_mode: payload.view_mode || "lunar",
+      lunar_masa: payload.lunar_masa ?? undefined,
+      masa_type: payload.masa_type ?? undefined,
+      is_adhik: payload.is_adhik ?? undefined,
+    };
+    return JSON.parse(engine.calendar(JSON.stringify(req)));
+  } finally {
+    engine.free?.();
   }
-
-  // Sort available masas according to tradition sequence
-  if (isGujarat) {
-    availableMasas.sort((a, b) => {
-      const orderA = a.index >= 7 ? a.index - 7 : a.index + 5;
-      const orderB = b.index >= 7 ? b.index - 7 : b.index + 5;
-      return orderA * 2 + (a.is_adhik ? 0 : 1) - (orderB * 2 + (b.is_adhik ? 0 : 1));
-    });
-  } else {
-    availableMasas.sort((a, b) => {
-      return a.index * 2 + (a.is_adhik ? 0 : 1) - (b.index * 2 + (b.is_adhik ? 0 : 1));
-    });
-  }
-
-  let datesToCalculate: Array<{ year: number; month: number; day: number }> = [];
-  let primaryMasaIdx = 0;
-  let calcStartDate = "";
-  let calcEndDate = "";
-  let monthIsAdhik = false;
-  let monthIsNija = false;
-
-  if (isLunarView) {
-    let matched = cycles[0];
-    if (payload.lunar_masa == null) {
-      const now = new Date();
-      const localNow = new Date(now.getTime() + tz * 3600000);
-      const isCurrentMonth =
-        year === localNow.getUTCFullYear() && month === localNow.getUTCMonth() + 1;
-      const targetD = isCurrentMonth ? localNow.getUTCDate() : 15;
-      const byDay = cycles.find((c) =>
-        c.days.some((d) => d.year === year && d.month === month && d.day === targetD),
-      );
-      if (byDay) {
-        matched = byDay;
-      } else {
-        const { jdUT: refJd } = getJulianDayUT(
-          `${String(targetD).padStart(2, "0")}/${String(Math.min(12, month)).padStart(2, "0")}/${year}`,
-          "12:00",
-          tz,
-        );
-        const { lunarMonth } = getLunarMonthInfo(swe, refJd, isPurnimanta);
-        matched = cycles.find((c) => c.masaIndex === lunarMonth && !c.isAdhik) || cycles[0];
-      }
-    } else {
-      const targetMasa = payload.lunar_masa % 12;
-      matched =
-        cycles.find(
-          (c) =>
-            c.masaIndex === targetMasa &&
-            (isAdhikTarget ? c.isAdhik : !c.isAdhik) &&
-            c.startDate.year === year,
-        ) ||
-        cycles.find(
-          (c) =>
-            c.masaIndex === targetMasa &&
-            (isAdhikTarget ? c.isAdhik : !c.isAdhik) &&
-            (c.startDate.year === year || c.startDate.year === year + 1),
-        ) ||
-        cycles.find(
-          (c) => c.masaIndex === targetMasa && (isAdhikTarget ? c.isAdhik : !c.isAdhik),
-        ) ||
-        cycles.find((c) => c.masaIndex === targetMasa) ||
-        cycles[0];
-    }
-
-    datesToCalculate = matched.days;
-    primaryMasaIdx = matched.masaIndex;
-    calcStartDate = `${String(matched.startDate.day).padStart(2, "0")}/${String(matched.startDate.month).padStart(2, "0")}/${matched.startDate.year}`;
-    const endD = matched.days[matched.days.length - 1] || matched.startDate;
-    calcEndDate = `${String(endD.day).padStart(2, "0")}/${String(endD.month).padStart(2, "0")}/${endD.year}`;
-    monthIsAdhik = matched.isAdhik;
-    monthIsNija = matched.isNija;
-  } else {
-    const daysInMonth = new Date(year, month, 0).getDate();
-    datesToCalculate = [];
-    for (let d = 1; d <= daysInMonth; d++) {
-      datesToCalculate.push({ year, month, day: d });
-    }
-    calcStartDate = `01/${String(month).padStart(2, "0")}/${year}`;
-    calcEndDate = `${String(daysInMonth).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
-    primaryMasaIdx = (month + 7) % 12;
-  }
-
-  const days: any[] = [];
-  let primaryMasa = "";
-  let primaryVikram = year + 57;
-  let primaryShaka = year - 78;
-  let primarySamvatsara = "";
-  let primaryRitu = "";
-  let primaryAyana = "";
-
-  for (let idx = 0; idx < datesToCalculate.length; idx++) {
-    const dObj = datesToCalculate[idx];
-    const dayStr = `${String(dObj.day).padStart(2, "0")}/${String(dObj.month).padStart(2, "0")}/${dObj.year}`;
-    const dateObj = new Date(Date.UTC(dObj.year, dObj.month - 1, dObj.day));
-    const dayOfWeek = dateObj.toLocaleDateString("en-US", {
-      weekday: "long",
-      timeZone: "UTC",
-    });
-    const weekdayIdx = (dateObj.getUTCDay() + 6) % 7; // Monday = 0
-
-    try {
-      // Calculate chart at midday (12:00) exactly as in the Parashari backend
-      const chartRes = await computeClientChart({
-        date: dayStr,
-        time: "12:00",
-        lat,
-        lon,
-        timezone: tz,
-        city: "",
-      });
-
-      const p = chartRes.panchanga || {};
-      const tithiIdx = p.tithi?.index || 1;
-      const isEkadashi = tithiIdx === 11 || tithiIdx === 26;
-      const isPradosh = tithiIdx === 13 || tithiIdx === 28;
-      const isPurnima = tithiIdx === 15;
-      const isAmavasya = tithiIdx === 30;
-
-      const vrats: string[] = Array.isArray(p.vrats) ? [...p.vrats] : [];
-      if (isEkadashi && !vrats.includes("Ekadashi Vrat")) vrats.push("Ekadashi Vrat");
-      if (isPradosh && !vrats.includes("Pradosh Vrat")) vrats.push("Pradosh Vrat");
-      if (isPurnima && !vrats.some((v) => v.includes("Purnima")))
-        vrats.push("Purnima Vrat / Satyanarayan");
-      if (isAmavasya && !vrats.some((v) => v.includes("Amavasya")))
-        vrats.push("Amavasya / Pitru Tarpan");
-      if (tithiIdx === 4 && !vrats.includes("Vinayaka Chaturthi")) vrats.push("Vinayaka Chaturthi");
-      if (tithiIdx === 19 && !vrats.includes("Sankashti Chaturthi"))
-        vrats.push("Sankashti Chaturthi");
-
-      // Saṅkrānti detection between today's sunrise and tomorrow's sunrise
-      const sunriseJd = chartRes.sunriseJd;
-      const nextSunriseJd = chartRes.nextSunriseJd || sunriseJd + 1.0;
-      const sankrantiInfo = checkDaySankranti(swe, sunriseJd, nextSunriseJd);
-      const isSankranti = !!sankrantiInfo;
-      if (sankrantiInfo) {
-        let sankrantiLabel = `${sankrantiInfo.signName} Sankranti`;
-        if (sankrantiInfo.signName === "Capricorn") {
-          sankrantiLabel = "Makar Sankranti / Pongal / Uttarayana";
-        } else if (sankrantiInfo.signName === "Aries") {
-          sankrantiLabel = "Mesha Sankranti / Vaisakhi / Solar New Year";
-        } else if (sankrantiInfo.signName === "Cancer") {
-          sankrantiLabel = "Karka Sankranti / Dakshinayana";
-        } else if (sankrantiInfo.signName === "Libra") {
-          sankrantiLabel = "Tula Sankranti";
-        }
-        if (!vrats.some((v) => v.includes("Sankranti"))) {
-          vrats.push(sankrantiLabel);
-        }
-      }
-
-      if (p.festival && !vrats.includes(p.festival)) {
-        vrats.push(p.festival);
-      }
-
-      const mAmanta = p.masa_amanta || "Kartika";
-      const mPurnimanta = p.masa_purnimanta || "Margashirsha";
-
-      if (idx === 14 || !primaryMasa) {
-        primaryMasa = isLunarView
-          ? monthIsAdhik
-            ? `Adhik ${MASA_NAMES[primaryMasaIdx]}`
-            : MASA_NAMES[primaryMasaIdx]
-          : tradition === "amanta"
-            ? mAmanta
-            : mPurnimanta;
-        primaryVikram = p.vikram_samvat || year + 57;
-        primaryShaka = p.shaka_samvat || year - 78;
-        primarySamvatsara = p.samvatsara_name || "";
-        primaryRitu = p.ritu || "";
-        primaryAyana = p.ayana || "";
-      }
-
-      days.push({
-        date: dayStr,
-        day_of_month: dObj.day,
-        tithi_day_number: idx + 1,
-        day_of_week: dayOfWeek,
-        vara_sanskrit: VARA_SANSKRIT[weekdayIdx] || "Ravivara",
-        tithi_name: p.tithi?.name || "Pratipada",
-        tithi_index: tithiIdx,
-        paksha: p.paksha || "Shukla",
-        nakshatra_name: p.nakshatra?.name || "Ashwini",
-        yoga_name: p.yoga?.name || "Vishkambha",
-        karana_name: p.karana?.name || "Bava",
-        masa_amanta: mAmanta,
-        masa_purnimanta: mPurnimanta,
-        is_adhika: monthIsAdhik,
-        ritu: p.ritu || primaryRitu,
-        ayana: p.ayana || primaryAyana,
-        vikram_samvat: p.vikram_samvat || primaryVikram,
-        shaka_samvat: p.shaka_samvat || primaryShaka,
-        sunrise: p.sunrise || "06:45",
-        sunset: p.sunset || "17:35",
-        rahu_kaal: p.rahu_kaal || "N/A",
-        abhijit_muhurat: p.abhijit_muhurat || "N/A",
-        vrats,
-        is_ekadashi: isEkadashi,
-        is_pradosh: isPradosh,
-        is_purnima: isPurnima,
-        is_amavasya: isAmavasya,
-        is_sankranti: isSankranti,
-        festival: p.festival || null,
-      });
-    } catch (dayErr) {
-      console.warn("Failed calculating calendar day:", dayStr, dayErr);
-    }
-  }
-
-  const masaTypeStr = monthIsAdhik ? "adhik" : monthIsNija ? "nija" : "regular";
-  const masaIdStr = `${year}_${(MASA_NAMES[primaryMasaIdx] || "chaitra").toLowerCase()}_${masaTypeStr}`;
-
-  return {
-    requested_year: year,
-    requested_month: month,
-    tradition: tradition === "amanta" ? "Amanta" : "Purnimanta",
-    view_mode: isLunarView ? "lunar" : "gregorian",
-    primary_masa: primaryMasa,
-    primary_masa_index: primaryMasaIdx,
-    is_adhika: monthIsAdhik,
-    masa_type: masaTypeStr,
-    masa_id: masaIdStr,
-    primary_vikram_samvat: primaryVikram,
-    primary_shaka_samvat: primaryShaka,
-    primary_samvatsara: primarySamvatsara,
-    primary_ritu: primaryRitu,
-    primary_ayana: primaryAyana,
-    start_date: calcStartDate,
-    end_date: calcEndDate,
-    days,
-    available_masas: availableMasas,
-  };
 }
 
 export interface PanchangaTimelineSegment {
@@ -1651,71 +1393,36 @@ export async function computeClientTransits(payload: {
   natal_ascendant_degree?: number;
   natal_moon_sign?: string;
 }): Promise<any> {
-  const [swe, wasm] = await Promise.all([initSwissEphemeris(), initVedicWasm()]);
-
-  let natalAscDeg = payload.natal_ascendant_degree;
-  let natalMoonSign = payload.natal_moon_sign;
-
-  if (natalAscDeg == null || !natalMoonSign) {
-    const natalChart = await computeClientChart(payload.birth_data);
-    natalAscDeg = natalChart.ascendant.degree;
-    natalMoonSign = natalChart.moon_intelligence?.rashi || "Aries";
-  }
-
-  const tz = Number(payload.birth_data.timezone ?? 5.5);
-  const { jdUT } = getJulianDayUT(payload.transit_date, payload.transit_time, tz);
-
-  const setSidMode = swe.cwrap("swe_set_sid_mode_wrap", null, ["number", "number", "number"]);
-  const { sidMode, isSidereal } = ayanamsaToSidMode(payload.birth_data.profile?.ayanamsa);
-  if (isSidereal) {
-    setSidMode(sidMode, 0, 0);
-  }
-  const planetFlags = isSidereal ? CALC_FLAGS : SEFLG_SPEED | SEFLG_SWIEPH;
-
-  const xxPtr = swe._malloc(6 * 8);
-  const serrPtr = swe._malloc(256);
-
-  const useTrueNode =
-    (payload.birth_data.profile?.node_type || "mean").trim().toLowerCase() === "true";
-  const planetsToCalc = [
-    { name: "Sun", id: SE_SUN },
-    { name: "Moon", id: SE_MOON },
-    { name: "Mars", id: SE_MARS },
-    { name: "Mercury", id: SE_MERCURY },
-    { name: "Jupiter", id: SE_JUPITER },
-    { name: "Venus", id: SE_VENUS },
-    { name: "Saturn", id: SE_SATURN },
-    { name: "Rahu", id: useTrueNode ? SE_TRUE_NODE : SE_MEAN_NODE },
-  ];
-
-  const transitPlanets: Array<{ name: string; longitude: number; speed: number }> = [];
+  const profile = payload.birth_data.profile || {
+    ayanamsa: "Lahiri",
+    node_type: "Mean",
+    house_system: "WholeSign",
+  };
+  const engine = await getWasmEngine(profile.ayanamsa, profile.node_type);
   try {
-    for (const p of planetsToCalc) {
-      swe.ccall(
-        "swe_calc_ut_wrap",
-        "number",
-        ["number", "number", "number", "number", "number"],
-        [jdUT, p.id, planetFlags, xxPtr, serrPtr],
-      );
-      transitPlanets.push({
-        name: p.name,
-        longitude: swe.getValue(xxPtr, "double"),
-        speed: swe.getValue(xxPtr + 24, "double"),
-      });
-    }
-  } finally {
-    swe._free(xxPtr);
-    swe._free(serrPtr);
-  }
-
-  const resJson = wasm.compute_transits_wasm(
-    JSON.stringify({
-      natal_ascendant_degree: natalAscDeg,
-      natal_moon_sign: natalMoonSign,
+    const tz = Number(payload.birth_data.timezone ?? 5.5);
+    const req = {
+      birth_data: {
+        date: payload.birth_data.date,
+        time: payload.birth_data.time,
+        city: payload.birth_data.city || "Custom",
+        lat: Number(payload.birth_data.lat),
+        lon: Number(payload.birth_data.lon),
+        timezone_offset_hours: tz,
+      },
+      profile,
       transit_date: payload.transit_date,
       transit_time: payload.transit_time,
-      transit_planets: transitPlanets,
-    }),
-  );
-  return JSON.parse(resJson);
+    };
+    const res = JSON.parse(engine.transits(JSON.stringify(req)));
+    if (Array.isArray(res.transit_planets)) {
+      res.transit_planets = res.transit_planets.map((p: any) => ({
+        ...p,
+        sign: expandSignCode(p.sign),
+      }));
+    }
+    return res;
+  } finally {
+    engine.free?.();
+  }
 }

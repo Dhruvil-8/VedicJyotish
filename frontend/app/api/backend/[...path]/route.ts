@@ -13,7 +13,7 @@ import {
 // @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
 import sweWasmModule from "../../../../public/swisseph.wasm?module";
 // @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
-import vedicWasmModule from "../../../../public/vedic_wasm_bg.wasm?module";
+import vedicWasmModule from "../../../../public/jyotish_wasm_bg.wasm?module";
 
 const ALLOWED_GET_PATHS = new Set(["search_city", "health", "api/v1/capabilities"]);
 

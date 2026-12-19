@@ -62,7 +62,7 @@ const nextConfig = {
         ],
       },
       {
-        source: "/vedic_wasm_bg.wasm",
+        source: "/jyotish_wasm_bg.wasm",
         headers: [
           { key: "Content-Type", value: "application/wasm" },
           { key: "Cache-Control", value: "public, max-age=3600" },

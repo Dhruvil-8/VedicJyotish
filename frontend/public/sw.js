@@ -1,4 +1,4 @@
-const CACHE_NAME = "vedic-jyotish-offline-v3";
+const CACHE_NAME = "vedic-jyotish-offline-v4";
 const PRECACHE_URLS = [
   "/",
   "/panchanga",
@@ -7,7 +7,7 @@ const PRECACHE_URLS = [
   "/manifest.json",
   "/logo.png",
   "/swisseph.wasm",
-  "/vedic_wasm_bg.wasm",
+  "/jyotish_wasm_bg.wasm",
 ];
 
 self.addEventListener("install", (event) => {

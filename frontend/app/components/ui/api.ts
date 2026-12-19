@@ -110,7 +110,6 @@ export const searchCity = async (query: string) => {
 };
 
 export const calculateChart = async (data: any) => {
-  // If running in client browser, compute locally using WebAssembly!
   if (isClient) {
     try {
       const { computeClientChart } = await import("../../lib/ephemeris/engine");
@@ -119,7 +118,7 @@ export const calculateChart = async (data: any) => {
         return localResult;
       }
     } catch (clientErr) {
-      console.warn("Client-side WASM calculation failed, falling back to backend:", clientErr);
+      console.warn("Client-side jyotish-wasm failed, falling back to backend:", clientErr);
     }
   }
 
@@ -262,24 +261,15 @@ export const chatWithAstrologerStream = async (
 };
 
 export const calculateCompatibility = async (payload: any) => {
-  if (isClient && payload.boy_nakshatra != null && payload.girl_nakshatra != null) {
+  if (isClient && payload?.boy && payload?.girl) {
     try {
-      const { computeClientGunaMilan } = await import("../../lib/ephemeris/engine");
-      const localResult = await computeClientGunaMilan(
-        Number(payload.boy_nakshatra),
-        Number(payload.boy_pada ?? 1),
-        Number(payload.girl_nakshatra),
-        Number(payload.girl_pada ?? 1),
-        payload.method || "ashtakoota",
-      );
+      const { computeClientCompatibility } = await import("../../lib/ephemeris/engine");
+      const localResult = await computeClientCompatibility(payload);
       if (localResult) {
         return localResult;
       }
     } catch (clientErr) {
-      console.warn(
-        "Client-side Guna Milan calculation failed, falling back to backend:",
-        clientErr,
-      );
+      console.warn("Client-side jyotish-wasm compatibility failed, falling back to backend:", clientErr);
     }
   }
 
@@ -316,10 +306,7 @@ export const calculateTransits = async (payload: {
         return localResult;
       }
     } catch (clientErr) {
-      console.warn(
-        "Client-side WASM transit calculation failed, falling back to backend:",
-        clientErr,
-      );
+      console.warn("Client-side jyotish-wasm transits failed, falling back to backend:", clientErr);
     }
   }
 
@@ -435,7 +422,7 @@ export const calculateMuhurtha = async (payload: MuhurthaRequest): Promise<Muhur
         return localResult;
       }
     } catch (clientErr) {
-      console.warn("Client-side Muhurtha failed, falling back to backend:", clientErr);
+      console.warn("Client-side jyotish-wasm muhurtha failed, falling back to backend:", clientErr);
     }
   }
 
