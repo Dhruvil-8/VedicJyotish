@@ -343,6 +343,44 @@ export async function getWasmEngine(ayanamsa?: string, nodeType?: string): Promi
   return new wasm.WasmEngine(provider);
 }
 
+const FULL_SIGNS_ORDERED = [
+  "Aries",
+  "Taurus",
+  "Gemini",
+  "Cancer",
+  "Leo",
+  "Virgo",
+  "Libra",
+  "Scorpio",
+  "Sagittarius",
+  "Capricorn",
+  "Aquarius",
+  "Pisces",
+];
+
+function buildVargaHouseMap(vargaObj: any): Record<string, any> {
+  const out: Record<string, any> = {};
+  if (!vargaObj || typeof vargaObj !== "object") return out;
+  if (vargaObj.house_1) return vargaObj;
+  const lagnaSign = expandSignCode(vargaObj.lagna?.sign || "Ar");
+  const lagnaIdx = Math.max(0, FULL_SIGNS_ORDERED.indexOf(lagnaSign));
+  for (let h = 1; h <= 12; h++) {
+    out[`house_${h}`] = {
+      sign: FULL_SIGNS_ORDERED[(lagnaIdx + h - 1) % 12],
+      planets: [],
+    };
+  }
+  const planets = Array.isArray(vargaObj.planets) ? vargaObj.planets : [];
+  for (const p of planets) {
+    const hNum = Math.min(12, Math.max(1, Number(p.house || 1)));
+    out[`house_${hNum}`].planets.push({
+      ...p,
+      sign: expandSignCode(p.sign),
+    });
+  }
+  return out;
+}
+
 function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
   if (!raw || typeof raw !== "object") return raw;
   if (raw.ascendant?.sign) {
@@ -354,20 +392,33 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
       sign: expandSignCode(p.sign),
       navamsa_sign: expandSignCode(p.navamsa_sign),
       pada: p.nakshatra_pada ?? p.pada ?? 1,
+      deg_in_sign: p.sign_degree ?? (typeof p.degree === "number" ? p.degree % 30 : 0),
+      full_degree: p.degree ?? p.longitude_deg ?? 0,
     }));
   }
+  // Build D1 chart_data (house_1..house_12) from raw.houses + raw.planetary_table
+  const d1Map: Record<string, any> = {};
+  const housesArr = Array.isArray(raw.houses) ? raw.houses : [];
+  const ascIdx = Math.max(0, FULL_SIGNS_ORDERED.indexOf(raw.ascendant?.sign || "Aries"));
+  for (let h = 1; h <= 12; h++) {
+    const hObj = housesArr.find((x: any) => Number(x.number) === h);
+    d1Map[`house_${h}`] = {
+      sign: hObj?.sign ? expandSignCode(hObj.sign) : FULL_SIGNS_ORDERED[(ascIdx + h - 1) % 12],
+      planets: [],
+    };
+  }
+  for (const p of raw.planetary_table || []) {
+    const hNum = Math.min(12, Math.max(1, Number(p.house || 1)));
+    d1Map[`house_${hNum}`].planets.push(p);
+  }
+  raw.chart_data = d1Map;
+
   if (raw.divisional_charts && typeof raw.divisional_charts === "object") {
+    raw.divisional_charts.D1 = d1Map;
     for (const vargaKey of Object.keys(raw.divisional_charts)) {
-      const varga = raw.divisional_charts[vargaKey];
-      if (varga && typeof varga === "object") {
-        for (const hKey of Object.keys(varga)) {
-          if (varga[hKey]?.sign) {
-            varga[hKey].sign = expandSignCode(varga[hKey].sign);
-          }
-        }
-      }
+      if (vargaKey === "D1") continue;
+      raw.divisional_charts[vargaKey] = buildVargaHouseMap(raw.divisional_charts[vargaKey]);
     }
-    raw.chart_data = raw.divisional_charts.D1 || raw.chart_data || {};
     raw.navamsa_chart = raw.divisional_charts.D9 || raw.navamsa_chart || {};
   }
   if (raw.moon && typeof raw.moon === "object") {
