@@ -8,7 +8,7 @@
 🚀 **Live Project Links**
 * 🌐 **Web Application**: [vedicjyotish.pages.dev](https://vedicjyotish.pages.dev/) (Cloudflare) | [vedic-jyotish.vercel.app](https://vedic-jyotish.vercel.app/) (Vercel)
 * 🤖 **Telegram Chatbot**: [t.me/VedicJyotish_bot](https://t.me/VedicJyotish_bot)
-* 📱 **Android Application**: [Download APK / Releases](https://github.com/Dhruvil-8/VedicJyotish/releases)
+* 📱 **Android Application**: [VedicJyotish-Android](https://github.com/Dhruvil-8/VedicJyotish-Android) ([Releases](https://github.com/Dhruvil-8/VedicJyotish-Android/releases))
 
 ---
 

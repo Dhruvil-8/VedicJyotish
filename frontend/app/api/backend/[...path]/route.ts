@@ -12,8 +12,6 @@ import {
 } from "@/app/lib/rateLimit";
 // @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
 import sweWasmModule from "../../../../public/swisseph.wasm?module";
-// @ts-expect-error Next.js Edge Runtime bundles ?module imports as WebAssembly.Module
-import vedicWasmModule from "../../../../public/jyotish_wasm_bg.wasm?module";
 
 const ALLOWED_GET_PATHS = new Set(["search_city", "health", "api/v1/capabilities"]);
 
@@ -308,7 +306,7 @@ async function proxyRequest(
           if (subpath === "generate_report") {
             return await handleReportStream(body, geminiApiKey);
           } else if (subpath === "chat_with_astrologer") {
-            setPrecompiledWasmModules({ swisseph: sweWasmModule, vedic: vedicWasmModule });
+            setPrecompiledWasmModules({ swisseph: sweWasmModule });
             return await handleChatStream(
               body.chart_data,
               body.question,
