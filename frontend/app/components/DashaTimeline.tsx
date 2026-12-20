@@ -21,6 +21,7 @@ interface DashaTimelineProps {
     timeline: MahaDasha[];
     className?: string;
     title?: string;
+    interpretations?: Record<string, any>;
 }
 
 function parseDate(dateStr?: string | null): Date | null {
@@ -86,7 +87,7 @@ const PLANET_COLORS: Record<string, string> = {
     Ketu: "text-orange-500",
 };
 
-export default function DashaTimeline({ timeline, className, title = "Vimshottari Maha Dasha" }: DashaTimelineProps) {
+export default function DashaTimeline({ timeline, className, title = "Vimshottari Maha Dasha", interpretations }: DashaTimelineProps) {
     const [expandedIndex, setExpandedIndex] = useState<number | null>(() => {
         // Auto-expand the current Maha Dasha
         const idx = timeline.findIndex(d => isCurrent(d.start, d.end));
@@ -157,6 +158,49 @@ export default function DashaTimeline({ timeline, className, title = "Vimshottar
                                     <div className="text-foreground/70 text-sm mt-1">
                                         {formatDate(dasha.start)} — {dashaHasEnd ? formatDate(dasha.end) : "—"}
                                     </div>
+
+                                    {(() => {
+                                        const card = interpretations?.[dasha.lord];
+                                        if (!card?.summary_short) return null;
+                                        const themes: string[] = Array.isArray(card.themes) ? card.themes : [];
+                                        const factors: any[] = Array.isArray(card.factors) ? card.factors : [];
+                                        return (
+                                            <div className="mt-2 space-y-1.5">
+                                                <p className="text-xs font-serif text-foreground/80 leading-relaxed">
+                                                    {card.summary_short}
+                                                </p>
+                                                {themes.length > 0 && (
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {themes.slice(0, 4).map((theme, ti) => (
+                                                            <span
+                                                                key={ti}
+                                                                className="text-[9px] font-heading px-1.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary"
+                                                            >
+                                                                {theme}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {factors.length > 0 && (
+                                                    <details
+                                                        className="text-[10px] font-serif text-muted-foreground"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        <summary className="cursor-pointer font-heading text-primary">
+                                                            Chart factors
+                                                        </summary>
+                                                        <ul className="pt-1 space-y-0.5 list-disc pl-4">
+                                                            {factors.map((f: any, fi: number) => (
+                                                                <li key={fi}>
+                                                                    <span className="font-heading">{f.label}:</span> {f.value}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </details>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
 
                                     {current && progress !== null && (
                                         <div className="mt-3">

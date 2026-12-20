@@ -13,6 +13,7 @@ interface Yoga {
   present?: boolean;
   category?: string;
   classical_key?: string;
+  raw_name?: string;
   title?: string;
   rule?: string;
   result?: string;
@@ -37,10 +38,11 @@ function resolveYogaInterpretation(
   interpretations?: Record<string, any>,
 ): any {
   if (!interpretations || typeof interpretations !== "object") return null;
-  if (yoga.classical_key && interpretations[yoga.classical_key]) {
-    return interpretations[yoga.classical_key];
+  const directKey = yoga.classical_key || yoga.raw_name;
+  if (directKey && interpretations[directKey]) {
+    return interpretations[directKey];
   }
-  const target = canonicalYogaKey(yoga.classical_key || yoga.name);
+  const target = canonicalYogaKey(directKey || yoga.name);
   for (const [key, value] of Object.entries(interpretations)) {
     if (
       canonicalYogaKey(key) === target ||
@@ -172,7 +174,7 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
           const isBenefic = yoga.type !== "dosha" && yoga.type !== "malefic";
           const knowledge = YOGA_CLASSICAL_KNOWLEDGE[yoga.name];
           const interp = resolveYogaInterpretation(yoga, interpretations);
-          const result = yoga.result || interp?.result || "";
+          const result = interp?.card?.summary_short || interp?.result || yoga.result || "";
 
           return (
             <motion.div
@@ -267,7 +269,7 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
                         : "Dosha Alignment"}
                     </span>
                     <span className="text-[10px] font-serif text-muted-foreground">
-                      {selectedYoga.matched_classical_reference || resolveYogaInterpretation(selectedYoga, interpretations)
+                      {resolveYogaInterpretation(selectedYoga, interpretations)?.matched_classical_reference
                         ? "Parashari Classical Reference"
                         : "Parashari Standard"}
                     </span>
@@ -287,25 +289,72 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
               {/* Natal Placement Summary */}
               {(() => {
                 const interp = resolveYogaInterpretation(selectedYoga, interpretations);
-                const result = selectedYoga.result || interp?.result || "";
-                const rule = selectedYoga.rule || interp?.rule || "";
-                const explanation = selectedYoga.explanation || interp?.explanation || "";
+                const card = interp?.card || null;
+                const result = interp?.result || selectedYoga.result || "";
+                const shortSummary = card?.summary_short || result;
+                const rule = interp?.rule || selectedYoga.rule || "";
+                const explanation = interp?.explanation || selectedYoga.explanation || "";
                 const knowledge = YOGA_CLASSICAL_KNOWLEDGE[selectedYoga.name];
+                const planets: string[] =
+                  Array.isArray(interp?.planets) && interp.planets.length > 0
+                    ? interp.planets
+                    : Array.isArray(selectedYoga.planets)
+                      ? selectedYoga.planets
+                      : [];
+                const themes: string[] = Array.isArray(card?.themes) ? card.themes : [];
+                const factors: any[] = Array.isArray(card?.factors) ? card.factors : [];
                 return (
                   <>
                     <div className="p-3.5 bg-primary/5 rounded-xl border border-primary/15 space-y-1">
-                      <div className="text-[10px] font-heading uppercase tracking-wider text-primary font-bold">
-                        Natal Chart Manifestation
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-[10px] font-heading uppercase tracking-wider text-primary font-bold">
+                          Natal Chart Manifestation
+                        </div>
+                        {card?.status_label && (
+                          <span className="text-[9px] font-heading uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary">
+                            {card.status_label}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs font-serif text-foreground/90 leading-relaxed">
-                        {result || explanation || selectedYoga.description}
+                        {shortSummary || explanation || selectedYoga.description}
                       </p>
-                      {Array.isArray(selectedYoga.planets) && selectedYoga.planets.length > 0 && (
+                      {planets.length > 0 && (
                         <div className="text-[10px] font-serif text-muted-foreground pt-1">
-                          Participating planets: {selectedYoga.planets.join(", ")}
+                          Participating planets: {planets.join(", ")}
+                        </div>
+                      )}
+                      {themes.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {themes.map((theme: string, idx: number) => (
+                            <span
+                              key={idx}
+                              className="text-[9px] font-heading px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary"
+                            >
+                              {theme}
+                            </span>
+                          ))}
                         </div>
                       )}
                     </div>
+
+                    {factors.length > 0 && (
+                      <details className="p-3 bg-card/60 rounded-xl border border-border/30 text-xs font-serif">
+                        <summary className="cursor-pointer text-[10px] font-heading uppercase text-muted-foreground font-bold">
+                          Chart factors &amp; classical rule
+                        </summary>
+                        <div className="grid grid-cols-1 gap-1.5 pt-2">
+                          {factors.map((factor: any, idx: number) => (
+                            <div key={idx}>
+                              <span className="text-[9px] font-heading uppercase tracking-wide text-muted-foreground">
+                                {factor.label}
+                              </span>
+                              <p className="text-foreground/85 leading-relaxed">{factor.value}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
 
                     {/* Classical Breakdown */}
                     <div className="space-y-3 text-xs font-serif">
@@ -348,6 +397,11 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
                             knowledge?.impact ||
                             "Shapes character, professional drive, financial resilience, and mental fortitude during active dasha cycles."}
                         </p>
+                        {card?.caution && (
+                          <div className="text-[10px] text-muted-foreground italic pt-1">
+                            {card.caution}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </>

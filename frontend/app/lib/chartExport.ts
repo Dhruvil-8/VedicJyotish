@@ -72,9 +72,12 @@ function triggerDownload(content: string, filename: string, mime: string): void 
 
 /** Build the complete export payload (includes live transits on export day). */
 export function buildFullExportJson(chartData: any, liveTransits?: any): any {
+  const calculationChart = { ...(chartData || {}) };
+  // Interpretation cards are UI-only and must not be exported.
+  delete calculationChart.interpretations;
   return {
     exported_at: new Date().toISOString(),
-    ...chartData,
+    ...calculationChart,
     ...(liveTransits ? { live_transits: liveTransits } : {}),
   };
 }
@@ -380,14 +383,14 @@ export function buildChartTxtReport(chartData: any, liveTransits?: any): string 
     lines.push("");
   }
 
-  // Yogas
+  // Yogas (calculation facts only — UI interpretation copy is intentionally excluded)
   const yogas = chartData?.yogas;
   if (Array.isArray(yogas) && yogas.length > 0) {
     lines.push("--- YOGAS ---");
     for (const y of yogas) {
       const name = y?.name || y?.yoga || String(y);
-      const desc = y?.description || y?.effect || "";
-      lines.push(`• ${name}${desc ? ` — ${desc}` : ""}`);
+      const planets = Array.isArray(y?.planets) ? y.planets.filter(Boolean).join(", ") : "";
+      lines.push(`• ${name}${planets ? ` — Planets: ${planets}` : ""}`);
     }
     lines.push("");
   }

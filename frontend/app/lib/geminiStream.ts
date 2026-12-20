@@ -27,7 +27,6 @@ function buildReportPrompt(chart: any): string {
   return `You are an AI-powered Vedic Astrology analysis engine. Analyze this birth chart data and create a deeply comprehensive, insightful, and well-structured 3-page report referencing EVERY piece of verified astronomical and astrological data provided. The report must provide actionable psychological, professional, and spiritual insights rather than generic textbook explanations. Write the entire report and all sections strictly in the ${language} language.
 
 CRITICAL RULES:
-- Ground every planet-in-house, house-lord, yoga, dosha and Janma Rasi statement in the chart's "Classical Interpretations" section (shared Rust jyotish-interpret engine). Integrate those references with actual dignity, Shadbala, aspects, divisional charts and dasha; do not quote passage text verbatim as a verdict or invent placements not present in the data.
 - Do NOT include any introductory preamble, greetings, or flowery opening paragraphs
 - Do NOT include placeholders like "[Client Name]" or "[Your Name]"
 - Do NOT roleplay or claim years of experience
@@ -100,7 +99,6 @@ function buildChatRequest(
 Today's Current Date/Time (Transit Reference): ${todayStr}
 You have the native's complete verified birth chart (D1-D150 divisional charts, full Vimshottari Mahadasha/Antardasha/Pratyantardasha, Jaimini Chara Dasha, all Rust-engine Graha/Rasi/Annual dasha systems available on demand, Shadbala, Bhava Bala, Vimshopaka Bala, additional strength balas, Ashtakavarga SAV/BAV/Sodhita BAV/Sodhana Pindas, Bhava Chalit spans, Upagrahas, Sphutas, Graha & Rasi Drishti, Yogas, Doshas, Jaimini Karakas/Arudhas/Upapada/Karakamsha, Argala & Virodhargala, Ayurdaya classification, Tajaka annual chart on demand, Sade Sati) plus Today's Live Gochar Transits.
 Ground every answer in the exact relevant placements for the user's question (e.g. D10 + 10th/11th + AmK + Dasha/Transits for career; D9 + 7th + Venus/Jupiter + UL/DK + Doshas for marriage; D2/D4 + 2nd/11th for wealth; D24 for education; D7 for children; D30 for health).
-Use the chart's "Classical Interpretations" section (composed by the shared Rust jyotish-interpret engine for planet-in-house, house-lord, Janma Rasi, yoga and dosha references) together with the calculated data; synthesize those references with dignity, Shadbala, aspects, varga and dasha instead of dumping or quoting them as verdicts.
 Respond entirely and strictly in the ${language} language.
 
 CRITICAL MANDATE: Under NO circumstances should you suggest any remedies, gemstones, rudraksha, mantras, yantras, rituals, totke, or pujas. In authentic Vedic Jyotish philosophy, the birth chart is an objective karmic diagnostic map. Guide the native purely through psychological awareness, cognitive strengths, emotional patterns, behavioral adjustments, personal accountability, and practical life understanding.

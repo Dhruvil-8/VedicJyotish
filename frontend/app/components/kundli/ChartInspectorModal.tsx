@@ -190,6 +190,10 @@ export default function ChartInspectorModal({
     vargaKey === "D1"
       ? interpretations?.house_lords?.[String(item.houseNumber)] || null
       : null;
+  const houseCard =
+    vargaKey === "D1"
+      ? interpretations?.houses?.[String(item.houseNumber)] || null
+      : null;
 
   // Calculate aspects cast by this planet if viewing a D1 planet placement.
   const aspectsCast =
@@ -429,17 +433,43 @@ export default function ChartInspectorModal({
             </div>
           )}
 
-          {/* Dynamic interpretation from the Rust jyotish-interpret engine */}
+          {/* Interpretation card from the shared Rust jyotish-interpret engine */}
           {(() => {
-            const reference = plInterp?.classical_house_reference || null;
-            if (!plInterp && !hMeaning && !houseLord) return null;
+            const card = plInterp?.card || houseCard?.card || null;
+            const reference = plInterp
+              ? plInterp.card?.classical_reference || plInterp.classical_house_reference || null
+              : null;
+            if (!plInterp && !houseCard && !hMeaning && !houseLord) return null;
+            const headline =
+              plInterp?.headline ||
+              houseCard?.headline ||
+              houseLord?.headline ||
+              `House ${item.houseNumber} (${p?.sign || item.houseSign}) in ${vargaKey}`;
+            const summaryText =
+              card?.summary_short ||
+              plInterp?.summary ||
+              houseCard?.card?.summary_short ||
+              houseLord?.card?.summary_short ||
+              houseLord?.summary ||
+              `In ${vargaKey}, House ${item.houseNumber} (${p?.sign || item.houseSign}) governs ${hMeaning}`;
+            const themes: string[] = Array.isArray(card?.themes) ? card.themes : [];
+            const factors: any[] = Array.isArray(card?.factors) ? card.factors : [];
+            const modifiers: string[] = Array.isArray(plInterp?.modifiers)
+              ? plInterp.modifiers
+              : [];
+            const lordCard = houseLord?.card || null;
             return (
               <div className="p-3.5 bg-amber-500/5 rounded-xl border border-amber-500/20 space-y-2.5">
-                <div className="text-[11px] font-heading font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5" />
-                  {plInterp?.headline ||
-                    houseLord?.headline ||
-                    `House ${item.houseNumber} (${p?.sign || item.houseSign}) in ${vargaKey}`}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-[11px] font-heading font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span>{headline}</span>
+                  </div>
+                  {card?.status_label && (
+                    <span className="text-[9px] font-heading uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                      {card.status_label}
+                    </span>
+                  )}
                 </div>
 
                 {vargaInterpLoading && !plInterp && (
@@ -455,31 +485,68 @@ export default function ChartInspectorModal({
                 )}
 
                 <p className="text-xs font-serif text-foreground/90 leading-relaxed">
-                  {plInterp?.summary ||
-                    houseLord?.summary ||
-                    `${vargaKey === "D1" ? "In D1" : `In ${vargaKey}`}, House ${item.houseNumber} (${p?.sign || item.houseSign}) governs ${hMeaning}`}
+                  {summaryText}
                 </p>
 
-                {Array.isArray(plInterp?.modifiers) && plInterp.modifiers.length > 0 && (
-                  <ul className="text-[11px] font-serif text-muted-foreground space-y-0.5 pt-0.5 list-disc pl-4">
-                    {plInterp.modifiers.map((m: string, idx: number) => (
-                      <li key={idx}>{m}</li>
+                {themes.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {themes.map((theme, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[9px] font-heading px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary"
+                      >
+                        {theme}
+                      </span>
                     ))}
-                  </ul>
-                )}
-
-                {reference && (
-                  <div className="p-2.5 bg-card/60 rounded-lg border border-border/30 space-y-1">
-                    <div className="text-[10px] font-heading uppercase tracking-wide text-muted-foreground font-bold">
-                      Classical Placement Reference
-                    </div>
-                    <p className="text-[11px] font-serif text-foreground/85 leading-relaxed">
-                      {reference}
-                    </p>
                   </div>
                 )}
 
-                {signTraits && <SignTraitsGrid traits={signTraits} />}
+                {(factors.length > 0 || modifiers.length > 0) && (
+                  <details className="text-[11px] font-serif text-muted-foreground bg-card/50 rounded-lg border border-border/30 p-2.5">
+                    <summary className="cursor-pointer text-primary font-heading text-[10px] uppercase tracking-wide">
+                      Chart factors &amp; reasoning
+                    </summary>
+                    {factors.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5 pt-2">
+                        {factors.map((factor, idx) => (
+                          <div key={idx} className="flex flex-col">
+                            <span className="text-[9px] font-heading uppercase tracking-wide text-muted-foreground">
+                              {factor.label}
+                            </span>
+                            <span className="text-foreground/85 leading-snug">{factor.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {modifiers.length > 0 && (
+                      <ul className="space-y-0.5 pt-2 list-disc pl-4 border-t border-border/20 mt-2">
+                        {modifiers.map((m, idx) => (
+                          <li key={idx}>{m}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </details>
+                )}
+
+                {reference && (
+                  <details className="text-[11px] font-serif text-muted-foreground bg-card/60 rounded-lg border border-border/30 p-2.5">
+                    <summary className="cursor-pointer font-heading text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Classical placement reference
+                    </summary>
+                    <p className="pt-1.5 text-foreground/85 leading-relaxed">{reference}</p>
+                  </details>
+                )}
+
+                {signTraits && (
+                  <details className="text-[11px] font-serif bg-card/50 rounded-lg border border-border/30 p-2.5">
+                    <summary className="cursor-pointer font-heading text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Sign traits — {p?.sign || item.houseSign}
+                    </summary>
+                    <div className="pt-2">
+                      <SignTraitsGrid traits={signTraits} />
+                    </div>
+                  </details>
+                )}
 
                 {houseLord && (
                   <div className="p-2.5 bg-primary/5 rounded-lg border border-primary/15 space-y-1">
@@ -490,12 +557,24 @@ export default function ChartInspectorModal({
                       {houseLord.headline}
                     </div>
                     <p className="text-[11px] font-serif text-foreground/85 leading-relaxed">
-                      {houseLord.summary}
+                      {lordCard?.summary_short || houseLord.summary}
                     </p>
+                    {Array.isArray(lordCard?.themes) && lordCard.themes.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {lordCard.themes.slice(0, 5).map((theme: string, idx: number) => (
+                          <span
+                            key={idx}
+                            className="text-[9px] font-heading px-1.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary"
+                          >
+                            {theme}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {houseLord.classical_reference && (
                       <details className="text-[10px] font-serif text-muted-foreground">
                         <summary className="cursor-pointer text-primary font-heading">
-                          View classical house-lord reference
+                          Classical house-lord reference
                         </summary>
                         <p className="pt-1 leading-relaxed">{houseLord.classical_reference}</p>
                       </details>
@@ -503,9 +582,9 @@ export default function ChartInspectorModal({
                   </div>
                 )}
 
-                {interpretations?.general_caution && (
+                {(card?.caution || interpretations?.general_caution) && (
                   <p className="text-[10px] font-serif text-muted-foreground italic leading-relaxed pt-1 border-t border-amber-500/10">
-                    {interpretations.general_caution}
+                    {card?.caution || interpretations?.general_caution}
                   </p>
                 )}
               </div>

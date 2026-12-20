@@ -133,7 +133,11 @@ async def calculate_chart(birth_data: dict) -> dict:
                 timeout=15.0
             )
             if response.status_code == 200:
-                return response.json()
+                data = response.json()
+                # Interpretation cards are UI-only; keep AI/chat/report on calculations.
+                if isinstance(data, dict):
+                    data.pop("interpretations", None)
+                return data
         except Exception as e:
             logger.error(f"Error calculating chart: {e}")
         return {}

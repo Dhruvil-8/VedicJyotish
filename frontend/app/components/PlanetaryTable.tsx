@@ -23,9 +23,10 @@ interface PlanetRow {
 interface PlanetaryTableProps {
     planets: PlanetRow[];
     className?: string;
+    onSelectPlanet?: (planet: PlanetRow) => void;
 }
 
-function PlanetaryTable({ planets, className }: PlanetaryTableProps) {
+function PlanetaryTable({ planets, className, onSelectPlanet }: PlanetaryTableProps) {
     return (
         <div className={cn("overflow-x-auto scroll-thin", className)}>
             <table className="w-full text-left border-collapse">
@@ -41,7 +42,22 @@ function PlanetaryTable({ planets, className }: PlanetaryTableProps) {
                 </thead>
                 <tbody className="divide-y divide-border/30">
                     {planets.map((p, i) => (
-                        <tr key={i} className="hover:bg-primary/5 transition-colors group">
+                        <tr
+                            key={i}
+                            onClick={() => onSelectPlanet?.(p)}
+                            onKeyDown={(e) => {
+                                if (onSelectPlanet && (e.key === "Enter" || e.key === " ")) {
+                                    e.preventDefault();
+                                    onSelectPlanet(p);
+                                }
+                            }}
+                            tabIndex={onSelectPlanet ? 0 : undefined}
+                            title={onSelectPlanet ? `Open ${p.name} interpretation card` : undefined}
+                            className={cn(
+                                "hover:bg-primary/5 transition-colors group",
+                                onSelectPlanet && "cursor-pointer focus:bg-primary/10 focus:outline-none",
+                            )}
+                        >
                             <td className="px-3 py-3">
                                 <div className="flex flex-col">
                                     <span className="font-heading text-foreground font-bold">{p.name}</span>

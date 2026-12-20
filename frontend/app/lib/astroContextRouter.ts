@@ -6,10 +6,6 @@ import {
   setWasmBaseUrl,
 } from "./ephemeris/engine";
 import { ALL_DASHA_SYSTEMS, canonicalDashaSystemName } from "./dashaSystems";
-import {
-  buildClassicalDomainContext,
-  buildClassicalInterpretationContext,
-} from "./llmExport";
 
 const ZODIAC_SIGNS = [
   "Aries",
@@ -350,18 +346,6 @@ export function buildCoreNatalSummary(chart: any): string {
     }
   }
 
-  const classicalCore = buildClassicalInterpretationContext(s, {
-    maxChars: 240,
-    includeReferences: false,
-  });
-  if (classicalCore) {
-    lines.push(
-      "",
-      "Classical Interpretations (shared Rust jyotish-interpret engine — weigh with placement, dignity, strength, varga and dasha):",
-      classicalCore,
-    );
-  }
-
   return lines.join("\n");
 }
 
@@ -563,42 +547,10 @@ export function extractDomainAnalysis(chart: any, domainRaw: string): string {
   if (Array.isArray(s.yogas) && s.yogas.length > 0) {
     const yogaLines = s.yogas
       .filter((y: any) => y.present !== false)
-      .map(
-        (y: any) =>
-          `  - ${y.name}${Array.isArray(y.planets) && y.planets.length ? ` (${y.planets.join(", ")})` : ""}: ${y.description || ""}${y.rule ? ` | Formation: ${y.rule}` : ""}`,
-      );
+      .map((y: any) => `  - ${y.name}: ${y.description || ""}`);
     if (yogaLines.length > 0) {
       sections.push("Yogas Detected:", ...yogaLines);
     }
-  }
-
-  const domainHouseMap: Record<string, number[]> = {
-    career: [1, 2, 6, 9, 10, 11],
-    marriage: [1, 2, 5, 7, 8, 11, 12],
-    wealth: [1, 2, 5, 9, 11],
-    health: [1, 6, 8, 12],
-    education: [2, 4, 5, 9],
-    children: [5, 9, 11],
-    property: [4, 11, 12],
-    spirituality: [1, 5, 8, 9, 12],
-  };
-  let domainKey = "spirituality";
-  if (["career", "job", "business"].includes(domain)) domainKey = "career";
-  else if (["marriage", "relationship", "love"].includes(domain)) domainKey = "marriage";
-  else if (["wealth", "finance", "money"].includes(domain)) domainKey = "wealth";
-  else if (["health", "medical", "longevity"].includes(domain)) domainKey = "health";
-  else if (["education", "study", "exam"].includes(domain)) domainKey = "education";
-  else if (["children", "progeny"].includes(domain)) domainKey = "children";
-  else if (["property", "real_estate", "home"].includes(domain)) domainKey = "property";
-
-  const classicalDomain = buildClassicalDomainContext(
-    s,
-    domainHouseMap[domainKey] || domainHouseMap.spirituality,
-  );
-  if (classicalDomain) {
-    sections.push(
-      `Classical Interpretations for ${domainKey} (shared Rust jyotish-interpret engine — integrate with the calculated chart; general tendencies, not verdicts):\n${classicalDomain}`,
-    );
   }
 
   return sections.filter(Boolean).join("\n\n");

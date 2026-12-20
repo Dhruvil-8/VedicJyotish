@@ -13,6 +13,8 @@ const getHeaders = (extraHeaders: Record<string, string> = {}) => {
 };
 
 const SENSITIVE_CHART_KEYS = new Set<string>([
+  // UI-only interpretation cards must never be sent to AI/chat/report endpoints.
+  "interpretations",
   "time",
   "birth_time",
   "time_of_birth",

@@ -842,7 +842,7 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             {ascDegree}° • Rising Ascendant
           </div>
           <p className="text-xs text-foreground/85 leading-relaxed font-sans mt-2">
-            {ASCENDANT_INTERPRETATIONS[ascSign] || "Your physical constitution, vitality, natural temperament, and how you instinctively project energy onto the world."}
+            {chartData?.interpretations?.house_lords?.["1"]?.card?.summary_short || ASCENDANT_INTERPRETATIONS[ascSign] || "Your physical constitution, vitality, natural temperament, and how you instinctively project energy onto the world."}
           </p>
         </div>
 
@@ -870,7 +870,7 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             {moonNakshatra} (Pada {moonPada})
           </div>
           <p className="text-xs text-foreground/85 leading-relaxed font-sans mt-2">
-            {MOON_SIGN_INTERPRETATIONS[moonSign] || "Your emotional psyche, instinctive reactions, subconscious security needs, and deep mental lens through which you experience reality."}
+            {chartData?.interpretations?.moon_sign?.card?.summary_short || MOON_SIGN_INTERPRETATIONS[moonSign] || "Your emotional psyche, instinctive reactions, subconscious security needs, and deep mental lens through which you experience reality."}
           </p>
         </div>
 
@@ -898,7 +898,7 @@ CRITICAL MANDATE: Under NO circumstances recommend remedies, gemstones, rudraksh
             House {sunHouse} • Solar Radiance
           </div>
           <p className="text-xs text-foreground/85 leading-relaxed font-sans mt-2">
-            {SUN_HOUSE_INTERPRETATIONS[sunHouse] || "Your conscious willpower, inner authority, soul purpose, and primary sphere of creative self-expression."}
+            {chartData?.interpretations?.planets?.Sun?.card?.summary_short || SUN_HOUSE_INTERPRETATIONS[sunHouse] || "Your conscious willpower, inner authority, soul purpose, and primary sphere of creative self-expression."}
           </p>
         </div>
       </div>

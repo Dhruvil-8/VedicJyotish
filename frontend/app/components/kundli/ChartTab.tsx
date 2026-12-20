@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Star, Moon, Sun, Sparkles, Compass, Clock, Calendar, AlertTriangle, User, Radio, RefreshCw, Layers, FileJson, FileText, Printer, BookOpen } from "lucide-react";
+import { Star, Moon, Sun, Sparkles, Compass, Clock, Calendar, AlertTriangle, User, Radio, RefreshCw, Layers, FileJson, FileText, Printer } from "lucide-react";
 import NorthIndianChart from "../NorthIndianChart";
 import SouthIndianChart from "../SouthIndianChart";
 import EastIndianChart from "../EastIndianChart";
@@ -431,14 +431,6 @@ export default function ChartTab({ chartData }: ChartTabProps) {
   }, [chartData]);
 
   const interpretations = chartData?.interpretations || null;
-  const classicalPlanetEntries = ALL_PLANETS.map(
-    (name) => [name, interpretations?.planets?.[name]] as const,
-  ).filter(([, ip]) => Boolean(ip));
-  const classicalHouseLordEntries = Array.from({ length: 12 }, (_, idx) => {
-    const house = idx + 1;
-    return { house, data: interpretations?.house_lords?.[String(house)] };
-  }).filter((entry) => Boolean(entry.data));
-  const signPropertyEntries = Object.entries<any>(interpretations?.sign_properties || {});
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -701,7 +693,13 @@ export default function ChartTab({ chartData }: ChartTabProps) {
             <p className="text-xs text-muted-foreground font-serif mb-4">
               Accurate planetary positions, retrogrades, and dignities in your natal chart.
             </p>
-            <PlanetaryTable planets={chartData.planetary_table || []} />
+            <PlanetaryTable
+              planets={chartData.planetary_table || []}
+              onSelectPlanet={(planet) => {
+                if (selectedVarga !== "D1") setSelectedVarga("D1");
+                handleSelectPlanet(planet, Number(planet.house) || 1, planet.sign);
+              }}
+            />
           </div>
         </div>
       </div>
@@ -1342,7 +1340,11 @@ export default function ChartTab({ chartData }: ChartTabProps) {
           isOpen={expandedAccordions.dasha || false}
           onToggle={() => toggleAccordion("dasha")}
         >
-          <DashaTimeline timeline={chartData.vimshottari_timeline || []} className="w-full" />
+          <DashaTimeline
+            timeline={chartData.vimshottari_timeline || []}
+            interpretations={interpretations?.dasha_cards}
+            className="w-full"
+          />
         </Accordion>
 
         {/* All Dasha Systems */}
@@ -2038,243 +2040,56 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                   val: chartData.doshas.shrapit,
                   desc: "Saturn and Rahu conjunction, representing deep karmic obstacles requiring patience.",
                 },
-              ].map((d, i) => (
-                <div
-                  key={i}
-                  className={`p-4 rounded-xl border flex flex-col justify-between transition-all ${
-                    d.val ? (d.mitigated ? "bg-amber-950/20 border-amber-500/30 text-amber-100" : "bg-red-950/20 border-red-500/30 text-red-100") : (d.exceptions ? "bg-amber-950/20 border-amber-500/30 text-amber-100" : "bg-card/40 border-border/20 text-foreground")
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-heading text-xs font-bold">{d.name}</span>
-                      <span
-                        className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${
-                          d.val
-                            ? (d.mitigated ? "bg-amber-900/60 border-amber-500/80 text-amber-300" : "bg-red-900/60 border-red-500/80 text-red-300")
-                            : (d.exceptions ? "bg-amber-900/60 border-amber-500/80 text-amber-300" : "bg-emerald-950/40 border-emerald-500/40 text-emerald-400")
-                        }`}
-                      >
-                        {d.val ? (d.mitigated ? "MITIGATED" : "ACTIVE") : (d.exceptions ? "CANCELLED" : "NO DOSHA")}
-                      </span>
+              ].map((d, i) => {
+                const card = interpretations?.dosha_cards?.[d.interpKey];
+                return (
+                  <div
+                    key={i}
+                    className={`p-4 rounded-xl border flex flex-col justify-between transition-all ${
+                      d.val ? (d.mitigated ? "bg-amber-950/20 border-amber-500/30 text-amber-100" : "bg-red-950/20 border-red-500/30 text-red-100") : (d.exceptions ? "bg-amber-950/20 border-amber-500/30 text-amber-100" : "bg-card/40 border-border/20 text-foreground")
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-heading text-xs font-bold">{d.name}</span>
+                        <span
+                          title={card?.status_label}
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shadow-sm ${
+                            d.val
+                              ? (d.mitigated ? "bg-amber-900/60 border-amber-500/80 text-amber-300" : "bg-red-900/60 border-red-500/80 text-red-300")
+                              : (d.exceptions ? "bg-amber-900/60 border-amber-500/80 text-amber-300" : "bg-emerald-950/40 border-emerald-500/40 text-emerald-400")
+                          }`}
+                        >
+                          {d.val ? (d.mitigated ? "MITIGATED" : "ACTIVE") : (d.exceptions ? "CANCELLED" : "NO DOSHA")}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground font-serif leading-relaxed mt-2">
+                        {card?.summary_short || interpretations?.doshas?.[d.interpKey] || d.desc}
+                      </p>
+                      {Array.isArray(card?.themes) && card.themes.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {card.themes.slice(0, 4).map((theme: string, ti: number) => (
+                            <span
+                              key={ti}
+                              className="text-[9px] font-heading px-1.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary"
+                            >
+                              {theme}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {card?.classical_reference && (
+                        <details className="mt-2 text-[10px] font-serif text-muted-foreground">
+                          <summary className="cursor-pointer text-primary font-heading">
+                            Classical reference
+                          </summary>
+                          <p className="pt-1 leading-relaxed">{card.classical_reference}</p>
+                        </details>
+                      )}
                     </div>
-                    <p className="text-xs text-muted-foreground font-serif leading-relaxed mt-2">
-                      {interpretations?.doshas?.[d.interpKey] || d.desc}
-                    </p>
                   </div>
-                </div>
-              ))}
-            </div>
-          </Accordion>
-        )}
-
-        {/* Classical Interpretations from the shared Rust jyotish-interpret engine */}
-        {interpretations && (
-          <Accordion
-            id="classical-interpretations"
-            title="Classical Interpretations (Rust Jyotish Engine)"
-            explanation="Chart-specific planet-in-house, house-lord, Janma Rasi and sign-trait references composed by the shared Rust engine (same layer used by API, Android, desktop and web)."
-            icon={BookOpen}
-            isOpen={expandedAccordions.classical || false}
-            onToggle={() => toggleAccordion("classical")}
-          >
-            <div className="space-y-6">
-              {interpretations.moon_sign?.sections?.length > 0 && (
-                <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="font-heading text-sm text-primary font-bold gold-glow">
-                      Janma Rasi — Moon in {interpretations.moon_sign.sign}
-                    </h4>
-                    <span className="text-[10px] font-heading uppercase tracking-widest px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary">
-                      Classical Moon-sign tendencies
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {interpretations.moon_sign.sections.map((sec: any, idx: number) => (
-                      <div
-                        key={idx}
-                        className="p-3 bg-card/50 rounded-lg border border-border/30 space-y-1"
-                      >
-                        <div className="text-[10px] font-heading uppercase tracking-wide text-secondary font-bold">
-                          {sec.heading}
-                        </div>
-                        <p className="text-xs font-serif text-foreground/85 leading-relaxed">
-                          {sec.text}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {classicalPlanetEntries.length > 0 && (
-                <div className="space-y-3">
-                  <div>
-                    <h4 className="font-heading text-sm text-primary font-bold">
-                      Planet-in-House Interpretations (D1)
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground font-serif italic">
-                      Dynamically composed from each planet's actual sign, house, dignity, strength, nakshatra and house-lord placement.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {classicalPlanetEntries.map(([name, ip]: any) => (
-                      <div
-                        key={name}
-                        className="p-4 bg-card/50 rounded-xl border border-border/30 space-y-2"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-heading text-sm font-bold text-foreground">
-                            {ip.headline || name}
-                          </span>
-                          <span className="text-[10px] font-heading px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary">
-                            {ip.house_category || "Bhava"}
-                          </span>
-                        </div>
-                        <p className="text-xs font-serif text-foreground/85 leading-relaxed">
-                          {ip.summary}
-                        </p>
-                        {Array.isArray(ip.modifiers) && ip.modifiers.length > 0 && (
-                          <ul className="text-[11px] font-serif text-muted-foreground space-y-0.5 list-disc pl-4">
-                            {ip.modifiers.map((m: string, mIdx: number) => (
-                              <li key={mIdx}>{m}</li>
-                            ))}
-                          </ul>
-                        )}
-                        {ip.sign_traits && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {[
-                              ip.sign_traits.element,
-                              ip.sign_traits.quality,
-                              ip.sign_traits.lord ? `Lord: ${ip.sign_traits.lord}` : "",
-                              ip.sign_traits.guna,
-                              ip.sign_traits.purushartha,
-                            ]
-                              .filter(Boolean)
-                              .map((tag: string, tIdx: number) => (
-                                <span
-                                  key={tIdx}
-                                  className="text-[9px] font-heading px-2 py-0.5 rounded-full bg-secondary/10 border border-secondary/20 text-secondary"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                            {ip.sign_traits.positive_trait && (
-                              <span className="text-[10px] font-serif text-foreground/75 basis-full pt-0.5">
-                                <strong>Positive:</strong> {ip.sign_traits.positive_trait}
-                                {ip.sign_traits.growth_area
-                                  ? ` · Growth: ${ip.sign_traits.growth_area}`
-                                  : ""}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {ip.classical_house_reference && (
-                          <details className="text-[11px] font-serif text-muted-foreground pt-1 border-t border-border/20">
-                            <summary className="cursor-pointer font-heading text-primary text-[10px] uppercase tracking-wide">
-                              View classical placement reference
-                            </summary>
-                            <p className="pt-1 leading-relaxed">{ip.classical_house_reference}</p>
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {classicalHouseLordEntries.length > 0 && (
-                <div className="space-y-3">
-                  <div>
-                    <h4 className="font-heading text-sm text-primary font-bold">
-                      House Lords &amp; Their Placements (D1)
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground font-serif italic">
-                      How each bhava's matters are routed through its sign lord's actual sign, house, dignity and strength.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {classicalHouseLordEntries.map(({ house, data }: any) => (
-                      <div
-                        key={house}
-                        className="p-4 bg-card/50 rounded-xl border border-border/30 space-y-1.5"
-                      >
-                        <div className="font-heading text-xs font-bold text-foreground">
-                          {data.headline || `House ${house}`}
-                        </div>
-                        <p className="text-xs font-serif text-foreground/85 leading-relaxed">
-                          {data.summary}
-                        </p>
-                        {Array.isArray(data.modifiers) && data.modifiers.length > 0 && (
-                          <ul className="text-[11px] font-serif text-muted-foreground space-y-0.5 list-disc pl-4">
-                            {data.modifiers.map((m: string, mIdx: number) => (
-                              <li key={mIdx}>{m}</li>
-                            ))}
-                          </ul>
-                        )}
-                        {data.classical_reference && (
-                          <details className="text-[11px] font-serif text-muted-foreground pt-1 border-t border-border/20">
-                            <summary className="cursor-pointer font-heading text-primary text-[10px] uppercase tracking-wide">
-                              View classical house-lord reference
-                            </summary>
-                            <p className="pt-1 leading-relaxed">{data.classical_reference}</p>
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {signPropertyEntries.length > 0 && (
-                <div className="space-y-3">
-                  <div>
-                    <h4 className="font-heading text-sm text-primary font-bold">
-                      Classical Sign Traits
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground font-serif italic">
-                      Element, quality, guna, purushartha, body part, positive trait and growth area for all twelve rasis.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {signPropertyEntries.map(([sign, sp]: any) => (
-                      <div
-                        key={sign}
-                        className="p-3 bg-card/40 rounded-lg border border-border/20 text-[11px] font-serif space-y-1"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-heading text-xs text-primary font-bold">{sign}</span>
-                          <span className="text-[9px] text-muted-foreground font-heading uppercase">
-                            {[sp.element, sp.quality].filter(Boolean).join(" · ")}
-                          </span>
-                        </div>
-                        <div className="text-foreground/85">
-                          Lord: <strong>{sp.lord || "—"}</strong>
-                          {sp.guna ? ` · Guna: ${sp.guna}` : ""}
-                          {sp.purushartha ? ` · ${sp.purushartha}` : ""}
-                        </div>
-                        <div className="text-foreground/80">
-                          Positive: {sp.positive_trait || "—"}
-                        </div>
-                        <div className="text-muted-foreground">
-                          Growth: {sp.growth_area || "—"}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground">
-                          Body part: {sp.body_part || "—"}
-                          {sp.constitution ? ` · ${sp.constitution}` : ""}
-                          {sp.symbol ? ` · ${sp.symbol}` : ""}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {interpretations.general_caution && (
-                <p className="text-[11px] font-serif text-muted-foreground italic leading-relaxed border-t border-border/20 pt-3">
-                  {interpretations.general_caution}
-                </p>
-              )}
+                );
+              })}
             </div>
           </Accordion>
         )}

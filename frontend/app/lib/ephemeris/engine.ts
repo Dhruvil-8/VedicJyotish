@@ -1382,29 +1382,14 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
   }
   if (raw.yogas?.yogas_engine_raw?.classical_yogas && !Array.isArray(raw.yogas)) {
     raw.yogas_raw = raw.yogas;
-    const yogaInterpMap =
-      raw.interpretations?.yogas && typeof raw.interpretations.yogas === "object"
-        ? raw.interpretations.yogas
-        : {};
-    raw.yogas = raw.yogas.yogas_engine_raw.classical_yogas.map((y: any) => {
-      const rawKey = String(y.name || "");
-      const interp = yogaInterpMap[rawKey] || yogaInterpMap[rawKey.toLowerCase()] || null;
-      return {
-        ...y,
-        classical_key: rawKey,
-        name: String(rawKey || "Yoga")
-          .replace(/_/g, " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase()),
-        title: interp?.title || undefined,
-        rule: interp?.rule || undefined,
-        result: interp?.result || undefined,
-        explanation: interp?.explanation || undefined,
-        matched_classical_reference: Boolean(interp?.matched_classical_reference),
-        description:
-          interp?.result ||
-          (Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : ""),
-      };
-    });
+    raw.yogas = raw.yogas.yogas_engine_raw.classical_yogas.map((y: any) => ({
+      ...y,
+      raw_name: String(y.name || ""),
+      name: String(y.name || "Yoga")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase()),
+      description: Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : "",
+    }));
   }
   if (Array.isArray(raw.vimshottari_timeline)) {
     // The engine omits the final Mahadasha's end date; derive it from the
