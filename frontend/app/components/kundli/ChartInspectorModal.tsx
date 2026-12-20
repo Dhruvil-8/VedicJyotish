@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Star, Eye, Compass, Flame, ArrowRight } from "lucide-react";
+import { X, Star, Eye, Flame, ArrowRight, BookOpen, Layers } from "lucide-react";
+import { computeClientInterpret } from "../../lib/ephemeris/engine";
 
 export interface InspectedItem {
   type: "planet" | "house";
@@ -63,14 +64,99 @@ const PLANET_DRISHTI: Record<string, number[]> = {
 };
 
 function formatDegree(deg?: number) {
-  if (deg === undefined || isNaN(deg)) return "N/A";
+  if (deg === undefined || deg === null || isNaN(deg)) return "N/A";
   const d = Math.floor(deg);
   const m = Math.floor((deg - d) * 60);
   const s = Math.round(((deg - d) * 60 - m) * 60);
   return `${d}° ${m}' ${s}"`;
 }
 
-export default function ChartInspectorModal({ item, onClose, interpretations, varga = "D1" }: ChartInspectorModalProps) {
+function SignTraitsGrid({ traits }: { traits: any }) {
+  if (!traits) return null;
+  const rows: Array<[string, string]> = [
+    ["Element", traits.element],
+    ["Quality", traits.quality],
+    ["Sign Lord", traits.lord],
+    ["Guna", traits.guna],
+    ["Purushartha", traits.purushartha],
+    ["Constitution", traits.constitution],
+    ["Body Part", traits.body_part],
+    ["Symbol", traits.symbol],
+    ["Positive Trait", traits.positive_trait],
+    ["Growth Area", traits.growth_area],
+  ];
+  const visible = rows.filter(([, v]) => v && String(v).trim().length > 0);
+  if (visible.length === 0) return null;
+  return (
+    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px] font-serif border-t border-primary/10 pt-2">
+      {visible.map(([label, value]) => (
+        <div key={label} className="flex flex-col">
+          <span className="uppercase tracking-wide text-[9px] font-heading text-muted-foreground">
+            {label}
+          </span>
+          <span className="text-foreground/90 capitalize">{String(value)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function ChartInspectorModal({
+  item,
+  onClose,
+  interpretations,
+  varga = "D1",
+}: ChartInspectorModalProps) {
+  const vargaKey = String(varga || "D1").toUpperCase();
+  const [vargaInterp, setVargaInterp] = useState<any>(null);
+  const [vargaInterpLoading, setVargaInterpLoading] = useState(false);
+  const [vargaInterpFailed, setVargaInterpFailed] = useState(false);
+
+  // For non-D1 vargas, ask the same Rust jyotish-interpret engine for a
+  // varga-aware interpretation via the shared `chart/interpret` contract.
+  useEffect(() => {
+    let cancelled = false;
+    setVargaInterp(null);
+    setVargaInterpFailed(false);
+
+    if (
+      !item ||
+      item.type !== "planet" ||
+      !item.planet?.name ||
+      vargaKey === "D1"
+    ) {
+      setVargaInterpLoading(false);
+      return;
+    }
+
+    const planet = item.planet;
+    setVargaInterpLoading(true);
+    computeClientInterpret({
+      planet_placement: {
+        planet: planet.name,
+        sign: planet.sign,
+        house: Number(planet.house || item.houseNumber || 1),
+        varga: vargaKey,
+        dignity: planet.dignity || planet.strength || undefined,
+        retrograde: Boolean(planet.retrograde),
+        combust: Boolean(planet.combust),
+      },
+    })
+      .then((res) => {
+        if (!cancelled) setVargaInterp(res);
+      })
+      .catch(() => {
+        if (!cancelled) setVargaInterpFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setVargaInterpLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [item, vargaKey]);
+
   if (!item) return null;
 
   const houseInfo = HOUSE_NAMES[item.houseNumber] || {
@@ -82,13 +168,37 @@ export default function ChartInspectorModal({ item, onClose, interpretations, va
   const isPlanet = item.type === "planet" && item.planet;
   const p = item.planet;
 
-  // Calculate aspects cast by this planet if viewing a planet
-  const aspectsCast = isPlanet && p?.name && p.house
-    ? (PLANET_DRISHTI[p.name] || [7]).map((offset) => {
-        const targetHouse = ((p.house - 1 + offset) % 12) + 1;
-        return { offset, targetHouse };
-      })
-    : [];
+  const plInterp =
+    isPlanet && p?.name
+      ? vargaKey === "D1"
+        ? interpretations?.planets?.[p.name] || null
+        : vargaInterp || null
+      : null;
+
+  const vargaHouseMeanings =
+    interpretations?.house_meanings?.[vargaKey] ||
+    interpretations?.house_meanings?.D1 ||
+    null;
+  const hMeaning =
+    vargaHouseMeanings?.[String(item.houseNumber)] || houseInfo.meaning;
+  const vargaPrinciple = interpretations?.varga_principles?.[vargaKey] || null;
+  const signTraits =
+    plInterp?.sign_traits ||
+    interpretations?.sign_properties?.[p?.sign || item.houseSign] ||
+    null;
+  const houseLord =
+    vargaKey === "D1"
+      ? interpretations?.house_lords?.[String(item.houseNumber)] || null
+      : null;
+
+  // Calculate aspects cast by this planet if viewing a D1 planet placement.
+  const aspectsCast =
+    isPlanet && p?.name && p.house && vargaKey === "D1"
+      ? (PLANET_DRISHTI[p.name] || [7]).map((offset) => {
+          const targetHouse = ((p.house - 1 + offset) % 12) + 1;
+          return { offset, targetHouse };
+        })
+      : [];
 
   return (
     <AnimatePresence>
@@ -112,12 +222,15 @@ export default function ChartInspectorModal({ item, onClose, interpretations, va
           {/* Header */}
           <div className="flex items-start justify-between border-b border-primary/20 pb-3">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-heading uppercase tracking-widest px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                   {isPlanet ? "Planetary Placement" : "House Focus"}
                 </span>
+                <span className="text-[10px] font-heading uppercase tracking-widest px-2 py-0.5 rounded-full bg-secondary/10 text-secondary border border-secondary/20">
+                  {vargaKey}
+                </span>
                 <span className="text-xs font-serif text-muted-foreground">
-                  House {item.houseNumber} ({item.houseSign})
+                  House {item.houseNumber} ({p?.sign || item.houseSign})
                 </span>
               </div>
               <h3 className="text-xl font-heading text-primary font-bold mt-1 gold-glow">
@@ -138,8 +251,23 @@ export default function ChartInspectorModal({ item, onClose, interpretations, va
               <span>{houseInfo.sanskrit}</span>
               <span className="text-muted-foreground font-normal">{houseInfo.category}</span>
             </div>
-            <p className="text-foreground/80 leading-relaxed italic">{houseInfo.meaning}</p>
+            <p className="text-foreground/80 leading-relaxed italic">{hMeaning}</p>
           </div>
+
+          {/* Varga lens */}
+          {vargaKey !== "D1" && (vargaPrinciple || vargaHouseMeanings) && (
+            <div className="p-3 bg-secondary/5 rounded-xl border border-secondary/20 space-y-1 text-xs font-serif">
+              <div className="text-[10px] font-heading uppercase tracking-widest text-secondary font-bold flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5" /> {vargaKey} Divisional Lens
+              </div>
+              {vargaPrinciple && (
+                <p className="text-foreground/85 leading-relaxed">{vargaPrinciple}</p>
+              )}
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                House {item.houseNumber} in {vargaKey}: {hMeaning}.
+              </p>
+            </div>
+          )}
 
           {/* Planet Details Section */}
           {isPlanet && p && (
@@ -147,43 +275,85 @@ export default function ChartInspectorModal({ item, onClose, interpretations, va
               <div className="grid grid-cols-2 gap-3 text-xs">
                 {/* Sign & House */}
                 <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Sign & House</div>
+                  <div className="text-[10px] font-heading text-muted-foreground uppercase">
+                    Sign & House ({vargaKey})
+                  </div>
                   <div className="font-heading font-bold text-foreground mt-0.5">{p.sign}</div>
-                  <div className="text-[11px] text-muted-foreground font-serif">House {p.house}</div>
+                  <div className="text-[11px] text-muted-foreground font-serif">
+                    House {p.house}
+                  </div>
                 </div>
 
                 {/* Degrees */}
                 <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Exact Position</div>
+                  <div className="text-[10px] font-heading text-muted-foreground uppercase">
+                    Exact Position ({vargaKey})
+                  </div>
                   <div className="font-heading font-bold text-primary mt-0.5">
                     {formatDegree(p.deg_in_sign ?? p.full_degree)}
                   </div>
                   <div className="text-[10px] text-muted-foreground font-serif">
-                    Longitude: {p.full_degree ? `${p.full_degree.toFixed(2)}°` : "N/A"}
+                    Varga longitude: {typeof p.full_degree === "number" ? `${p.full_degree.toFixed(2)}°` : "N/A"}
                   </div>
                 </div>
 
-                {/* Nakshatra & Pada */}
-                <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Nakshatra & Pada</div>
-                  <div className="font-heading font-bold text-foreground mt-0.5">
-                    {p.nakshatra || "N/A"}
+                {/* Nakshatra & Pada (D1) */}
+                {vargaKey === "D1" && (
+                  <div className="p-3 bg-card/50 rounded-xl border border-border/30">
+                    <div className="text-[10px] font-heading text-muted-foreground uppercase">
+                      Nakshatra & Pada
+                    </div>
+                    <div className="font-heading font-bold text-foreground mt-0.5">
+                      {p.nakshatra || "N/A"}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground font-serif">
+                      Pada {p.pada || 1} {p.nakshatra_lord ? `(${p.nakshatra_lord} Lord)` : ""}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-muted-foreground font-serif">
-                    Pada {p.pada || 1} {p.nakshatra_lord ? `(${p.nakshatra_lord} Lord)` : ""}
-                  </div>
-                </div>
+                )}
 
-                {/* Dignity & Navamsa */}
-                <div className="p-3 bg-card/50 rounded-xl border border-border/30">
-                  <div className="text-[10px] font-heading text-muted-foreground uppercase">Dignity & D9</div>
-                  <div className="font-heading font-bold text-secondary mt-0.5">
-                    {p.dignity || p.strength || "Neutral"}
+                {/* Dignity & Navamsa (D1) */}
+                {vargaKey === "D1" && (
+                  <div className="p-3 bg-card/50 rounded-xl border border-border/30">
+                    <div className="text-[10px] font-heading text-muted-foreground uppercase">
+                      Dignity & D9
+                    </div>
+                    <div className="font-heading font-bold text-secondary mt-0.5">
+                      {p.dignity || p.strength || "Neutral"}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground font-serif">
+                      D9: {p.navamsa_sign || "N/A"}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-muted-foreground font-serif">
-                    D9: {p.navamsa_sign || "N/A"}
-                  </div>
-                </div>
+                )}
+
+                {/* Varga sign traits summary for non-D1 charts */}
+                {vargaKey !== "D1" && (
+                  <>
+                    <div className="p-3 bg-card/50 rounded-xl border border-border/30">
+                      <div className="text-[10px] font-heading text-muted-foreground uppercase">
+                        Varga Element & Quality
+                      </div>
+                      <div className="font-heading font-bold text-foreground mt-0.5">
+                        {signTraits?.element || "—"}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground font-serif">
+                        {signTraits?.quality || "—"}
+                      </div>
+                    </div>
+                    <div className="p-3 bg-card/50 rounded-xl border border-border/30">
+                      <div className="text-[10px] font-heading text-muted-foreground uppercase">
+                        Varga Sign Lord
+                      </div>
+                      <div className="font-heading font-bold text-secondary mt-0.5">
+                        {signTraits?.lord || "—"}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground font-serif">
+                        Guna: {signTraits?.guna || "—"}
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Status Badges */}
@@ -245,7 +415,7 @@ export default function ChartInspectorModal({ item, onClose, interpretations, va
                         <span className="font-heading font-bold text-foreground">{name}</span>
                         <div className="text-right text-[10px] text-muted-foreground">
                           {dignity && <div className="text-secondary font-bold">{dignity}</div>}
-                          {deg !== null && <div>{formatDegree(deg)}</div>}
+                          {deg !== null && deg !== undefined && <div>{formatDegree(deg)}</div>}
                         </div>
                       </div>
                     );
@@ -259,29 +429,84 @@ export default function ChartInspectorModal({ item, onClose, interpretations, va
             </div>
           )}
 
-          {/* Dynamic interpretation served directly by the Rust jyotish-interpret engine */}
+          {/* Dynamic interpretation from the Rust jyotish-interpret engine */}
           {(() => {
-            const plInterp = isPlanet && p?.name ? interpretations?.planets?.[p.name] : null;
-            const vargaKey = String(varga || "D1").toUpperCase();
-            const hMeaning =
-              interpretations?.house_meanings?.[vargaKey]?.[String(item.houseNumber)] ||
-              interpretations?.house_meanings?.D1?.[String(item.houseNumber)] ||
-              houseInfo.meaning;
-            if (!plInterp && !hMeaning) return null;
+            const reference = plInterp?.classical_house_reference || null;
+            if (!plInterp && !hMeaning && !houseLord) return null;
             return (
-              <div className="p-3.5 bg-amber-500/5 rounded-xl border border-amber-500/20 space-y-1.5">
-                <div className="text-[11px] font-heading font-bold text-amber-700 dark:text-amber-400">
-                  {plInterp?.headline || `House ${item.houseNumber} (${item.houseSign}) in ${vargaKey}`}
+              <div className="p-3.5 bg-amber-500/5 rounded-xl border border-amber-500/20 space-y-2.5">
+                <div className="text-[11px] font-heading font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  {plInterp?.headline ||
+                    houseLord?.headline ||
+                    `House ${item.houseNumber} (${p?.sign || item.houseSign}) in ${vargaKey}`}
                 </div>
+
+                {vargaInterpLoading && !plInterp && (
+                  <p className="text-xs font-serif text-muted-foreground italic">
+                    Computing {vargaKey} interpretation from the Rust Jyotish engine…
+                  </p>
+                )}
+
+                {vargaKey !== "D1" && vargaInterpFailed && !plInterp && (
+                  <p className="text-xs font-serif text-muted-foreground italic">
+                    Could not load the on-demand {vargaKey} interpretation. Showing the varga house meaning instead.
+                  </p>
+                )}
+
                 <p className="text-xs font-serif text-foreground/90 leading-relaxed">
-                  {plInterp?.summary || `In ${vargaKey}, House ${item.houseNumber} (${item.houseSign}) governs ${hMeaning}`}
+                  {plInterp?.summary ||
+                    houseLord?.summary ||
+                    `${vargaKey === "D1" ? "In D1" : `In ${vargaKey}`}, House ${item.houseNumber} (${p?.sign || item.houseSign}) governs ${hMeaning}`}
                 </p>
+
                 {Array.isArray(plInterp?.modifiers) && plInterp.modifiers.length > 0 && (
-                  <ul className="text-[11px] font-serif text-muted-foreground space-y-0.5 pt-1 list-disc pl-4">
+                  <ul className="text-[11px] font-serif text-muted-foreground space-y-0.5 pt-0.5 list-disc pl-4">
                     {plInterp.modifiers.map((m: string, idx: number) => (
                       <li key={idx}>{m}</li>
                     ))}
                   </ul>
+                )}
+
+                {reference && (
+                  <div className="p-2.5 bg-card/60 rounded-lg border border-border/30 space-y-1">
+                    <div className="text-[10px] font-heading uppercase tracking-wide text-muted-foreground font-bold">
+                      Classical Placement Reference
+                    </div>
+                    <p className="text-[11px] font-serif text-foreground/85 leading-relaxed">
+                      {reference}
+                    </p>
+                  </div>
+                )}
+
+                {signTraits && <SignTraitsGrid traits={signTraits} />}
+
+                {houseLord && (
+                  <div className="p-2.5 bg-primary/5 rounded-lg border border-primary/15 space-y-1">
+                    <div className="text-[10px] font-heading uppercase tracking-wide text-primary font-bold">
+                      House Lord in D1
+                    </div>
+                    <div className="text-[11px] font-heading font-semibold text-foreground">
+                      {houseLord.headline}
+                    </div>
+                    <p className="text-[11px] font-serif text-foreground/85 leading-relaxed">
+                      {houseLord.summary}
+                    </p>
+                    {houseLord.classical_reference && (
+                      <details className="text-[10px] font-serif text-muted-foreground">
+                        <summary className="cursor-pointer text-primary font-heading">
+                          View classical house-lord reference
+                        </summary>
+                        <p className="pt-1 leading-relaxed">{houseLord.classical_reference}</p>
+                      </details>
+                    )}
+                  </div>
+                )}
+
+                {interpretations?.general_caution && (
+                  <p className="text-[10px] font-serif text-muted-foreground italic leading-relaxed pt-1 border-t border-amber-500/10">
+                    {interpretations.general_caution}
+                  </p>
                 )}
               </div>
             );

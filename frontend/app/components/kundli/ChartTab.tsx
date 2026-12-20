@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Star, Moon, Sun, Sparkles, Compass, Clock, Calendar, AlertTriangle, User, Radio, RefreshCw, Layers, FileJson, FileText, Printer } from "lucide-react";
+import { Star, Moon, Sun, Sparkles, Compass, Clock, Calendar, AlertTriangle, User, Radio, RefreshCw, Layers, FileJson, FileText, Printer, BookOpen } from "lucide-react";
 import NorthIndianChart from "../NorthIndianChart";
 import SouthIndianChart from "../SouthIndianChart";
 import EastIndianChart from "../EastIndianChart";
@@ -332,12 +332,27 @@ export default function ChartTab({ chartData }: ChartTabProps) {
 
   const handleSelectPlanet = (planet: any, houseNumber: number, signName: string) => {
     const pName = typeof planet === "string" ? planet : planet.name;
-    const matched = (chartData.planetary_table || []).find((p: any) => p.name === pName);
+    const base =
+      typeof planet === "object" && planet
+        ? planet
+        : { name: pName, sign: signName, house: houseNumber };
+    // Only enrich with D1 details when viewing D1; for divisional charts keep the
+    // varga placement (sign/house) and let the Rust engine interpret that varga.
+    const matched =
+      selectedVarga === "D1"
+        ? (chartData.planetary_table || []).find((p: any) => p.name === pName)
+        : null;
     setInspectedItem({
       type: "planet",
       houseNumber,
       houseSign: signName,
-      planet: matched || (typeof planet === "object" ? planet : { name: planet, sign: signName, house: houseNumber }),
+      planet: {
+        ...(matched || {}),
+        ...base,
+        name: pName,
+        sign: signName,
+        house: houseNumber,
+      },
     });
   };
 
@@ -414,6 +429,16 @@ export default function ChartTab({ chartData }: ChartTabProps) {
     }
     return { category: "Vedic Tithi", nature: "Lunisolar Vibration", deity: "Graha Lord" };
   }, [chartData]);
+
+  const interpretations = chartData?.interpretations || null;
+  const classicalPlanetEntries = ALL_PLANETS.map(
+    (name) => [name, interpretations?.planets?.[name]] as const,
+  ).filter(([, ip]) => Boolean(ip));
+  const classicalHouseLordEntries = Array.from({ length: 12 }, (_, idx) => {
+    const house = idx + 1;
+    return { house, data: interpretations?.house_lords?.[String(house)] };
+  }).filter((entry) => Boolean(entry.data));
+  const signPropertyEntries = Object.entries<any>(interpretations?.sign_properties || {});
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -1934,7 +1959,7 @@ export default function ChartTab({ chartData }: ChartTabProps) {
           isOpen={expandedAccordions.yogas || false}
           onToggle={() => toggleAccordion("yogas")}
         >
-          <YogaCards yogas={chartData.yogas || []} />
+          <YogaCards yogas={chartData.yogas || []} interpretations={interpretations?.yogas} />
         </Accordion>
 
         {/* Doshas */}
@@ -1951,50 +1976,65 @@ export default function ChartTab({ chartData }: ChartTabProps) {
               {[
                 {
                   name: "Kala Sarpa",
+                  interpKey: "kala_sarpa",
                   val: chartData.doshas.kala_sarpa?.has_dosha,
                   desc: "Formed when all planets are hemmed between Rahu and Ketu, creating karmic lessons.",
                 },
                 {
                   name: "Manglik (Lagna)",
+                  interpKey: "manglik",
                   val: chartData.doshas.manglik_lagna?.has_dosha,
                   exceptions: chartData.doshas.manglik_lagna?.has_exceptions,
-                  desc: "Mars placement in houses 1, 4, 7, 8, or 12 of Birth chart, indicating martial passion.",
+                  desc: "Mars placement in houses 1, 4, 7, 8, or 12 of the birth chart, indicating martial passion.",
                 },
                 {
                   name: "Manglik (Moon)",
+                  interpKey: "manglik",
                   val: chartData.doshas.manglik_moon?.has_dosha,
                   exceptions: chartData.doshas.manglik_moon?.has_exceptions,
                   desc: "Mars placement relative to Moon sign, affecting emotional relationship harmony.",
                 },
                 {
                   name: "Manglik (Venus)",
+                  interpKey: "manglik",
                   val: chartData.doshas.manglik_venus?.has_dosha,
                   exceptions: chartData.doshas.manglik_venus?.has_exceptions,
                   desc: "Mars placement relative to Venus, affecting love compatibility and passion.",
                 },
                 {
                   name: "Pitru Dosha",
+                  interpKey: "pitru_dosha",
                   val: chartData.doshas.pitru?.has_dosha,
-                  desc: "Sun or Moon afflicted by Saturn, Rahu, or Ketu, indicating ancestral karmic debts.",
+                  desc: "Classical lineage-karma indicators involving the 9th house, Sun/Moon and Rahu–Ketu.",
                 },
                 {
                   name: "Guru Chandala",
+                  interpKey: "guru_chandala",
                   val: chartData.doshas.guru_chandala?.has_dosha,
                   mitigated: chartData.doshas.guru_chandala?.jupiter_stronger,
                   desc: "Jupiter conjoined with Rahu or Ketu, testing moral wisdom and spiritual beliefs.",
                 },
                 {
                   name: "Ganda Moola",
+                  interpKey: "ganda_moola",
                   val: chartData.doshas.ganda_moola?.has_dosha,
-                  desc: "Moon placed in highly transitionary junction points (Ketu and Mercury stars).",
+                  desc: "Moon at birth in one of the six Gandamoola nakshatras — Ashwini, Ashlesha, Magha, Jyeshtha, Mula, or Revati.",
                 },
                 {
                   name: "Kalathra Dosha",
+                  interpKey: "kalathra",
                   val: chartData.doshas.kalathra_lagna || chartData.doshas.kalathra_moon,
                   desc: "Afflictions on the 7th house or lord, affecting relationships and partnership success.",
                 },
                 {
+                  name: "Ghata Dosha",
+                  interpKey: "ghata",
+                  val: chartData.doshas.ghata,
+                  desc: "Mars–Saturn conjunction combining drive with discipline; friction must be channelled constructively.",
+                },
+                {
                   name: "Shrapit Dosha",
+                  interpKey: "shrapit",
                   val: chartData.doshas.shrapit,
                   desc: "Saturn and Rahu conjunction, representing deep karmic obstacles requiring patience.",
                 },
@@ -2019,11 +2059,222 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground font-serif leading-relaxed mt-2">
-                      {d.desc}
+                      {interpretations?.doshas?.[d.interpKey] || d.desc}
                     </p>
                   </div>
                 </div>
               ))}
+            </div>
+          </Accordion>
+        )}
+
+        {/* Classical Interpretations from the shared Rust jyotish-interpret engine */}
+        {interpretations && (
+          <Accordion
+            id="classical-interpretations"
+            title="Classical Interpretations (Rust Jyotish Engine)"
+            explanation="Chart-specific planet-in-house, house-lord, Janma Rasi and sign-trait references composed by the shared Rust engine (same layer used by API, Android, desktop and web)."
+            icon={BookOpen}
+            isOpen={expandedAccordions.classical || false}
+            onToggle={() => toggleAccordion("classical")}
+          >
+            <div className="space-y-6">
+              {interpretations.moon_sign?.sections?.length > 0 && (
+                <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-heading text-sm text-primary font-bold gold-glow">
+                      Janma Rasi — Moon in {interpretations.moon_sign.sign}
+                    </h4>
+                    <span className="text-[10px] font-heading uppercase tracking-widest px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary">
+                      Classical Moon-sign tendencies
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {interpretations.moon_sign.sections.map((sec: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="p-3 bg-card/50 rounded-lg border border-border/30 space-y-1"
+                      >
+                        <div className="text-[10px] font-heading uppercase tracking-wide text-secondary font-bold">
+                          {sec.heading}
+                        </div>
+                        <p className="text-xs font-serif text-foreground/85 leading-relaxed">
+                          {sec.text}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {classicalPlanetEntries.length > 0 && (
+                <div className="space-y-3">
+                  <div>
+                    <h4 className="font-heading text-sm text-primary font-bold">
+                      Planet-in-House Interpretations (D1)
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground font-serif italic">
+                      Dynamically composed from each planet's actual sign, house, dignity, strength, nakshatra and house-lord placement.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {classicalPlanetEntries.map(([name, ip]: any) => (
+                      <div
+                        key={name}
+                        className="p-4 bg-card/50 rounded-xl border border-border/30 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="font-heading text-sm font-bold text-foreground">
+                            {ip.headline || name}
+                          </span>
+                          <span className="text-[10px] font-heading px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary">
+                            {ip.house_category || "Bhava"}
+                          </span>
+                        </div>
+                        <p className="text-xs font-serif text-foreground/85 leading-relaxed">
+                          {ip.summary}
+                        </p>
+                        {Array.isArray(ip.modifiers) && ip.modifiers.length > 0 && (
+                          <ul className="text-[11px] font-serif text-muted-foreground space-y-0.5 list-disc pl-4">
+                            {ip.modifiers.map((m: string, mIdx: number) => (
+                              <li key={mIdx}>{m}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {ip.sign_traits && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {[
+                              ip.sign_traits.element,
+                              ip.sign_traits.quality,
+                              ip.sign_traits.lord ? `Lord: ${ip.sign_traits.lord}` : "",
+                              ip.sign_traits.guna,
+                              ip.sign_traits.purushartha,
+                            ]
+                              .filter(Boolean)
+                              .map((tag: string, tIdx: number) => (
+                                <span
+                                  key={tIdx}
+                                  className="text-[9px] font-heading px-2 py-0.5 rounded-full bg-secondary/10 border border-secondary/20 text-secondary"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            {ip.sign_traits.positive_trait && (
+                              <span className="text-[10px] font-serif text-foreground/75 basis-full pt-0.5">
+                                <strong>Positive:</strong> {ip.sign_traits.positive_trait}
+                                {ip.sign_traits.growth_area
+                                  ? ` · Growth: ${ip.sign_traits.growth_area}`
+                                  : ""}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {ip.classical_house_reference && (
+                          <details className="text-[11px] font-serif text-muted-foreground pt-1 border-t border-border/20">
+                            <summary className="cursor-pointer font-heading text-primary text-[10px] uppercase tracking-wide">
+                              View classical placement reference
+                            </summary>
+                            <p className="pt-1 leading-relaxed">{ip.classical_house_reference}</p>
+                          </details>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {classicalHouseLordEntries.length > 0 && (
+                <div className="space-y-3">
+                  <div>
+                    <h4 className="font-heading text-sm text-primary font-bold">
+                      House Lords &amp; Their Placements (D1)
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground font-serif italic">
+                      How each bhava's matters are routed through its sign lord's actual sign, house, dignity and strength.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {classicalHouseLordEntries.map(({ house, data }: any) => (
+                      <div
+                        key={house}
+                        className="p-4 bg-card/50 rounded-xl border border-border/30 space-y-1.5"
+                      >
+                        <div className="font-heading text-xs font-bold text-foreground">
+                          {data.headline || `House ${house}`}
+                        </div>
+                        <p className="text-xs font-serif text-foreground/85 leading-relaxed">
+                          {data.summary}
+                        </p>
+                        {Array.isArray(data.modifiers) && data.modifiers.length > 0 && (
+                          <ul className="text-[11px] font-serif text-muted-foreground space-y-0.5 list-disc pl-4">
+                            {data.modifiers.map((m: string, mIdx: number) => (
+                              <li key={mIdx}>{m}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {data.classical_reference && (
+                          <details className="text-[11px] font-serif text-muted-foreground pt-1 border-t border-border/20">
+                            <summary className="cursor-pointer font-heading text-primary text-[10px] uppercase tracking-wide">
+                              View classical house-lord reference
+                            </summary>
+                            <p className="pt-1 leading-relaxed">{data.classical_reference}</p>
+                          </details>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {signPropertyEntries.length > 0 && (
+                <div className="space-y-3">
+                  <div>
+                    <h4 className="font-heading text-sm text-primary font-bold">
+                      Classical Sign Traits
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground font-serif italic">
+                      Element, quality, guna, purushartha, body part, positive trait and growth area for all twelve rasis.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {signPropertyEntries.map(([sign, sp]: any) => (
+                      <div
+                        key={sign}
+                        className="p-3 bg-card/40 rounded-lg border border-border/20 text-[11px] font-serif space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-heading text-xs text-primary font-bold">{sign}</span>
+                          <span className="text-[9px] text-muted-foreground font-heading uppercase">
+                            {[sp.element, sp.quality].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
+                        <div className="text-foreground/85">
+                          Lord: <strong>{sp.lord || "—"}</strong>
+                          {sp.guna ? ` · Guna: ${sp.guna}` : ""}
+                          {sp.purushartha ? ` · ${sp.purushartha}` : ""}
+                        </div>
+                        <div className="text-foreground/80">
+                          Positive: {sp.positive_trait || "—"}
+                        </div>
+                        <div className="text-muted-foreground">
+                          Growth: {sp.growth_area || "—"}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          Body part: {sp.body_part || "—"}
+                          {sp.constitution ? ` · ${sp.constitution}` : ""}
+                          {sp.symbol ? ` · ${sp.symbol}` : ""}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {interpretations.general_caution && (
+                <p className="text-[11px] font-serif text-muted-foreground italic leading-relaxed border-t border-border/20 pt-3">
+                  {interpretations.general_caution}
+                </p>
+              )}
             </div>
           </Accordion>
         )}

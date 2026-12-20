@@ -10,11 +10,46 @@ interface Yoga {
   type: string;
   planets?: string[];
   houses?: number[];
+  present?: boolean;
+  category?: string;
+  classical_key?: string;
+  title?: string;
+  rule?: string;
+  result?: string;
+  explanation?: string;
+  matched_classical_reference?: boolean;
 }
 
 interface YogaCardsProps {
   yogas: Yoga[];
+  interpretations?: Record<string, any>;
   className?: string;
+}
+
+function canonicalYogaKey(value: string): string {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function resolveYogaInterpretation(
+  yoga: Yoga,
+  interpretations?: Record<string, any>,
+): any {
+  if (!interpretations || typeof interpretations !== "object") return null;
+  if (yoga.classical_key && interpretations[yoga.classical_key]) {
+    return interpretations[yoga.classical_key];
+  }
+  const target = canonicalYogaKey(yoga.classical_key || yoga.name);
+  for (const [key, value] of Object.entries(interpretations)) {
+    if (
+      canonicalYogaKey(key) === target ||
+      canonicalYogaKey(String(value?.title || "")) === target
+    ) {
+      return value;
+    }
+  }
+  return null;
 }
 
 const YOGA_CLASSICAL_KNOWLEDGE: Record<
@@ -113,7 +148,7 @@ const YOGA_CLASSICAL_KNOWLEDGE: Record<
   },
 };
 
-export default function YogaCards({ yogas, className }: YogaCardsProps) {
+export default function YogaCards({ yogas, interpretations, className }: YogaCardsProps) {
   const [selectedYoga, setSelectedYoga] = useState<Yoga | null>(null);
 
   if (!yogas || yogas.length === 0) return null;
@@ -134,8 +169,10 @@ export default function YogaCards({ yogas, className }: YogaCardsProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {yogas.map((yoga, i) => {
-          const isBenefic = yoga.type === "benefic";
+          const isBenefic = yoga.type !== "dosha" && yoga.type !== "malefic";
           const knowledge = YOGA_CLASSICAL_KNOWLEDGE[yoga.name];
+          const interp = resolveYogaInterpretation(yoga, interpretations);
+          const result = yoga.result || interp?.result || "";
 
           return (
             <motion.div
@@ -176,8 +213,13 @@ export default function YogaCards({ yogas, className }: YogaCardsProps) {
                 </div>
 
                 <p className="text-xs text-muted-foreground mt-2 font-serif leading-relaxed line-clamp-2">
-                  {yoga.description}
+                  {result || yoga.description}
                 </p>
+                {Array.isArray(yoga.planets) && yoga.planets.length > 0 && (
+                  <p className="text-[10px] font-serif text-muted-foreground/80 mt-1">
+                    Planets: {yoga.planets.join(", ")}
+                  </p>
+                )}
               </div>
 
               <div className="mt-3 pt-2 border-t border-border/20 flex items-center justify-between text-[10px] font-serif text-muted-foreground">
@@ -215,15 +257,19 @@ export default function YogaCards({ yogas, className }: YogaCardsProps) {
                   <div className="flex items-center gap-2">
                     <span
                       className={`text-[10px] font-heading uppercase tracking-widest px-2.5 py-0.5 rounded-full font-bold ${
-                        selectedYoga.type === "benefic"
+                        selectedYoga.type !== "dosha" && selectedYoga.type !== "malefic"
                           ? "bg-primary/10 text-primary border border-primary/20"
                           : "bg-red-500/10 text-red-400 border border-red-500/20"
                       }`}
                     >
-                      {selectedYoga.type === "benefic" ? "Benefic Combination" : "Dosha Alignment"}
+                      {selectedYoga.type !== "dosha" && selectedYoga.type !== "malefic"
+                        ? "Benefic Combination"
+                        : "Dosha Alignment"}
                     </span>
                     <span className="text-[10px] font-serif text-muted-foreground">
-                      Parashari Standard
+                      {selectedYoga.matched_classical_reference || resolveYogaInterpretation(selectedYoga, interpretations)
+                        ? "Parashari Classical Reference"
+                        : "Parashari Standard"}
                     </span>
                   </div>
                   <h3 className="text-xl font-heading text-primary font-bold gold-glow">
@@ -239,58 +285,72 @@ export default function YogaCards({ yogas, className }: YogaCardsProps) {
               </div>
 
               {/* Natal Placement Summary */}
-              <div className="p-3.5 bg-primary/5 rounded-xl border border-primary/15 space-y-1">
-                <div className="text-[10px] font-heading uppercase tracking-wider text-primary font-bold">
-                  Natal Chart Manifestation
-                </div>
-                <p className="text-xs font-serif text-foreground/90 leading-relaxed">
-                  {selectedYoga.description}
-                </p>
-              </div>
-
-              {/* Classical Breakdown */}
               {(() => {
+                const interp = resolveYogaInterpretation(selectedYoga, interpretations);
+                const result = selectedYoga.result || interp?.result || "";
+                const rule = selectedYoga.rule || interp?.rule || "";
+                const explanation = selectedYoga.explanation || interp?.explanation || "";
                 const knowledge = YOGA_CLASSICAL_KNOWLEDGE[selectedYoga.name];
                 return (
-                  <div className="space-y-3 text-xs font-serif">
-                    {/* Classical Formation Condition */}
-                    <div className="p-3 bg-card/60 rounded-xl border border-border/30 space-y-1">
-                      <div className="text-[10px] font-heading uppercase text-muted-foreground font-bold flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5 text-primary" /> Classical Formation Rule
+                  <>
+                    <div className="p-3.5 bg-primary/5 rounded-xl border border-primary/15 space-y-1">
+                      <div className="text-[10px] font-heading uppercase tracking-wider text-primary font-bold">
+                        Natal Chart Manifestation
                       </div>
-                      <p className="text-foreground/90 leading-relaxed">
-                        {knowledge?.condition ||
-                          "Triggered by specific mathematical house relationships and planetary dignities defined in classical Jyotish treatises."}
+                      <p className="text-xs font-serif text-foreground/90 leading-relaxed">
+                        {result || explanation || selectedYoga.description}
                       </p>
-                      {knowledge?.source && (
-                        <div className="text-[10px] text-muted-foreground italic pt-1">
-                          Source: {knowledge.source}
+                      {Array.isArray(selectedYoga.planets) && selectedYoga.planets.length > 0 && (
+                        <div className="text-[10px] font-serif text-muted-foreground pt-1">
+                          Participating planets: {selectedYoga.planets.join(", ")}
                         </div>
                       )}
                     </div>
 
-                    {/* Mitigation & Bhanga Factors */}
-                    <div className="p-3 bg-card/60 rounded-xl border border-border/30 space-y-1">
-                      <div className="text-[10px] font-heading uppercase text-muted-foreground font-bold flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-secondary" /> Mitigation & Nuance (Bhanga)
+                    {/* Classical Breakdown */}
+                    <div className="space-y-3 text-xs font-serif">
+                      {/* Classical Formation Condition */}
+                      <div className="p-3 bg-card/60 rounded-xl border border-border/30 space-y-1">
+                        <div className="text-[10px] font-heading uppercase text-muted-foreground font-bold flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-primary" /> Classical Formation Rule
+                        </div>
+                        <p className="text-foreground/90 leading-relaxed">
+                          {rule ||
+                            knowledge?.condition ||
+                            "Triggered by specific mathematical house relationships and planetary dignities defined in classical Jyotish treatises."}
+                        </p>
+                        <div className="text-[10px] text-muted-foreground italic pt-1">
+                          Source:{" "}
+                          {rule
+                            ? "Classical yoga reference via shared Rust jyotish-interpret engine"
+                            : knowledge?.source || "Classical Parashari rules"}
+                        </div>
                       </div>
-                      <p className="text-foreground/90 leading-relaxed">
-                        {knowledge?.mitigation ||
-                          "Benefic aspects from Jupiter, Moon, or exalted Ascendant lord modify the intensity and channel its outcomes constructively."}
-                      </p>
-                    </div>
 
-                    {/* Practical Real-World Impact */}
-                    <div className="p-3 bg-card/60 rounded-xl border border-border/30 space-y-1">
-                      <div className="text-[10px] font-heading uppercase text-muted-foreground font-bold flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-accent" /> Key Significations
+                      {/* Mitigation & Bhanga Factors */}
+                      <div className="p-3 bg-card/60 rounded-xl border border-border/30 space-y-1">
+                        <div className="text-[10px] font-heading uppercase text-muted-foreground font-bold flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-secondary" /> Mitigation & Nuance (Bhanga)
+                        </div>
+                        <p className="text-foreground/90 leading-relaxed">
+                          {knowledge?.mitigation ||
+                            "Benefic aspects from Jupiter, Moon, or exalted Ascendant lord modify the intensity and channel its outcomes constructively."}
+                        </p>
                       </div>
-                      <p className="text-foreground/90 leading-relaxed">
-                        {knowledge?.impact ||
-                          "Shapes character, professional drive, financial resilience, and mental fortitude during active dasha cycles."}
-                      </p>
+
+                      {/* Practical Real-World Impact */}
+                      <div className="p-3 bg-card/60 rounded-xl border border-border/30 space-y-1">
+                        <div className="text-[10px] font-heading uppercase text-muted-foreground font-bold flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-accent" /> Key Significations
+                        </div>
+                        <p className="text-foreground/90 leading-relaxed">
+                          {result ||
+                            knowledge?.impact ||
+                            "Shapes character, professional drive, financial resilience, and mental fortitude during active dasha cycles."}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  </>
                 );
               })()}
 

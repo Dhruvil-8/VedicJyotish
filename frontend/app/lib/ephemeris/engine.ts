@@ -1382,13 +1382,29 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
   }
   if (raw.yogas?.yogas_engine_raw?.classical_yogas && !Array.isArray(raw.yogas)) {
     raw.yogas_raw = raw.yogas;
-    raw.yogas = raw.yogas.yogas_engine_raw.classical_yogas.map((y: any) => ({
-      ...y,
-      name: String(y.name || "Yoga")
-        .replace(/_/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase()),
-      description: Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : "",
-    }));
+    const yogaInterpMap =
+      raw.interpretations?.yogas && typeof raw.interpretations.yogas === "object"
+        ? raw.interpretations.yogas
+        : {};
+    raw.yogas = raw.yogas.yogas_engine_raw.classical_yogas.map((y: any) => {
+      const rawKey = String(y.name || "");
+      const interp = yogaInterpMap[rawKey] || yogaInterpMap[rawKey.toLowerCase()] || null;
+      return {
+        ...y,
+        classical_key: rawKey,
+        name: String(rawKey || "Yoga")
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase()),
+        title: interp?.title || undefined,
+        rule: interp?.rule || undefined,
+        result: interp?.result || undefined,
+        explanation: interp?.explanation || undefined,
+        matched_classical_reference: Boolean(interp?.matched_classical_reference),
+        description:
+          interp?.result ||
+          (Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : ""),
+      };
+    });
   }
   if (Array.isArray(raw.vimshottari_timeline)) {
     // The engine omits the final Mahadasha's end date; derive it from the
@@ -1877,6 +1893,17 @@ export async function computeClientChart(data: any): Promise<any> {
     profile,
   };
   return normalizeChartForWeb(raw, normalizedBirth, tz);
+}
+
+/**
+ * Interpret a single planet placement, varga house, yoga, dosha or dasha using
+ * the shared Rust jyotish-interpret engine (`POST /chart/interpret` contract)
+ * entirely in the browser WASM runtime (no network required).
+ */
+export async function computeClientInterpret(request: any): Promise<any> {
+  const engine = await getWasmEngine();
+  const raw = engine.dispatch("chart/interpret", JSON.stringify(request || {}));
+  return typeof raw === "string" ? JSON.parse(raw) : raw;
 }
 
 export async function computeClientExtraDasha(
