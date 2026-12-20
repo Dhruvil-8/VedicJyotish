@@ -60,6 +60,33 @@ const PLANET_DRISHTI: Record<string, number[]> = {
   Ketu: [5, 7, 9],
 };
 
+const PLANET_SIMPLE: Record<string, string> = {
+  Sun: "Your core confidence, vitality, leadership, willpower, and relationship with your father or authority figures.",
+  Moon: "Your emotions, mind, inner peace, daily mood, intuition, and relationship with your mother.",
+  Mars: "Your energy, courage, drive, ambition, anger, and how you handle challenges or competition.",
+  Mercury: "Your thinking style, communication, learning, humor, business sense, and analytical skills.",
+  Jupiter: "Your wisdom, luck, growth, beliefs, generosity, teachers, and long-term expansion.",
+  Venus: "Your love, relationships, comfort, beauty, creativity, pleasures, and financial enjoyment.",
+  Saturn: "Your discipline, patience, hard work, responsibilities, delays, and lasting achievements.",
+  Rahu: "Strong desires, ambition, unconventional paths, sudden opportunities, and areas you feel pulled to explore.",
+  Ketu: "Detachment, intuition, spiritual insight, past skills, and areas where you seek deeper meaning.",
+};
+
+const HOUSE_SIMPLE: Record<number, string> = {
+  1: "How you naturally come across, your energy, health, and overall life direction.",
+  2: "Your savings, family environment, values, and how you speak.",
+  3: "Your everyday effort, courage, siblings, writing, and short trips.",
+  4: "Your sense of home, emotional comfort, property, vehicles, and mother.",
+  5: "Your creativity, education, romance, children, and joy.",
+  6: "Your daily routine, work habits, health care, debts, and overcoming obstacles.",
+  7: "Your marriage, close partnerships, business partners, and how you relate one-on-one.",
+  8: "Deep personal change, shared finances, inheritance, mysteries, and resilience.",
+  9: "Your higher learning, beliefs, luck, long journeys, mentors, and father.",
+  10: "Your career, reputation, achievements, and role in the outside world.",
+  11: "Your income, friendships, community, and big goals coming true.",
+  12: "Rest, solitude, expenses, foreign connections, imagination, and inner peace.",
+};
+
 function formatDegree(deg?: number) {
   if (deg === undefined || isNaN(deg)) return "N/A";
   const d = Math.floor(deg);
@@ -256,6 +283,28 @@ export default function ChartInspectorModal({ item, onClose }: ChartInspectorMod
               )}
             </div>
           )}
+
+          {/* Plain-language summary for beginners */}
+          <div className="p-3.5 bg-amber-500/5 rounded-xl border border-amber-500/20 space-y-1.5">
+            <div className="text-[11px] font-heading font-bold text-amber-700 dark:text-amber-400">
+              In Plain Words
+            </div>
+            <p className="text-xs font-serif text-foreground/90 leading-relaxed">
+              {isPlanet && p?.name ? (
+                <>
+                  <strong>{p.name}</strong> shapes{" "}
+                  {(PLANET_SIMPLE[p.name] || "an important part of your personality.").replace(/^Your /, "your ")}{" "}
+                  Here it is in <strong>House {item.houseNumber} ({item.houseSign})</strong>, which focuses on{" "}
+                  {(HOUSE_SIMPLE[item.houseNumber] || houseInfo.meaning).toLowerCase()}
+                </>
+              ) : (
+                <>
+                  <strong>House {item.houseNumber} ({item.houseSign})</strong> represents:{" "}
+                  {HOUSE_SIMPLE[item.houseNumber] || houseInfo.meaning}
+                </>
+              )}
+            </p>
+          </div>
 
           {/* Footer Action */}
           <div className="pt-2 flex justify-end">

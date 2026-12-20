@@ -535,41 +535,55 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                 ))}
               </select>
 
-              {/* Full Calculation Exporters (100% client-side, no API key required) */}
+              {/* Full Calculation Exporters (100% client-side, includes live transits on export day) */}
               <div className="flex items-center gap-1" role="group" aria-label="Export calculations">
-                <button
-                  type="button"
-                  onClick={() => {
-                    downloadChartJson(chartData);
-                    showToast("Downloaded full chart JSON.", "success");
-                  }}
-                  className="px-2 py-1.5 rounded-lg border border-border/50 bg-card hover:bg-primary/10 text-muted-foreground hover:text-foreground font-heading text-[11px] flex items-center gap-1 cursor-pointer transition-all"
-                  title="Download complete raw calculations as JSON"
-                >
-                  <FileJson className="w-3.5 h-3.5" />
-                  <span>JSON</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    downloadChartTxt(chartData);
-                    showToast("Downloaded full chart TXT report.", "success");
-                  }}
-                  className="px-2 py-1.5 rounded-lg border border-border/50 bg-card hover:bg-primary/10 text-muted-foreground hover:text-foreground font-heading text-[11px] flex items-center gap-1 cursor-pointer transition-all"
-                  title="Download formatted JHora-style TXT report"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>TXT</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => printChartPdf(chartData)}
-                  className="px-2 py-1.5 rounded-lg border border-border/50 bg-card hover:bg-primary/10 text-muted-foreground hover:text-foreground font-heading text-[11px] flex items-center gap-1 cursor-pointer transition-all"
-                  title="Print or save complete calculations as PDF"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>PDF</span>
-                </button>
+                {([
+                  { key: "json", label: "JSON", title: "Download complete raw calculations + live transits as JSON", Icon: FileJson },
+                  { key: "txt", label: "TXT", title: "Download formatted JHora-style TXT report + live transits", Icon: FileText },
+                  { key: "pdf", label: "PDF", title: "Print or save complete calculations + live transits as PDF", Icon: Printer },
+                ] as const).map(({ key, label, title, Icon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={async () => {
+                      let live: any = transitData;
+                      if (!live) {
+                        try {
+                          const now = new Date();
+                          const pad = (n: number) => n.toString().padStart(2, "0");
+                          const res = await calculateTransits({
+                            birth_data: {
+                              date: chartData.birth_date || "01/01/2000",
+                              time: chartData.birth_time || "12:00",
+                              city: chartData.city || "New Delhi",
+                              lat: chartData.latitude || 28.61,
+                              lon: chartData.longitude || 77.2,
+                              timezone: chartData.timezone ?? chartData.location?.tz ?? 5.5,
+                              profile: chartData.profile,
+                            },
+                            transit_date: `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`,
+                            transit_time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+                          });
+                          live = res?.transit_planets || res;
+                        } catch {}
+                      }
+                      if (key === "json") {
+                        downloadChartJson(chartData, live);
+                        showToast("Downloaded full chart JSON (with live transits).", "success");
+                      } else if (key === "txt") {
+                        downloadChartTxt(chartData, live);
+                        showToast("Downloaded full chart TXT report (with live transits).", "success");
+                      } else {
+                        printChartPdf(chartData, live);
+                      }
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-border/50 bg-card hover:bg-primary/10 text-muted-foreground hover:text-foreground font-heading text-[11px] flex items-center gap-1 cursor-pointer transition-all"
+                    title={title}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
