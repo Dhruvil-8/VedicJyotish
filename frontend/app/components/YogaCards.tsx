@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Star, AlertTriangle, Sparkles, BookOpen, X, CheckCircle2, ChevronRight } from "lucide-react";
 
@@ -235,9 +236,11 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
         })}
       </div>
 
-      {/* Interactive Yoga Explainer Modal */}
-      <AnimatePresence>
-        {selectedYoga && (
+      {/* Interactive Yoga Explainer Modal (portaled to body so glass-parchment ancestors cannot trap fixed positioning) */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {selectedYoga && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0 }}
@@ -251,7 +254,8 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="relative w-full max-w-lg glass-parchment p-6 rounded-2xl shadow-2xl border border-primary/30 z-10 space-y-5 max-h-[90vh] overflow-y-auto scroll-thin select-none"
+              style={{ overflowY: "auto" }}
+              className="relative w-full max-w-lg glass-parchment p-6 rounded-2xl shadow-2xl border border-primary/30 z-10 space-y-5 max-h-[90vh] overscroll-contain scroll-thin select-none"
             >
               {/* Header */}
               <div className="flex items-start justify-between border-b border-primary/20 pb-3">
@@ -417,9 +421,11 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
                 </button>
               </div>
             </motion.div>
-          </div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </div>
   );
 }
