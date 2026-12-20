@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Star, Moon, Sun, Sparkles, Compass, Clock, Calendar, AlertTriangle, User, Radio, RefreshCw, Layers } from "lucide-react";
+import { Star, Moon, Sun, Sparkles, Compass, Clock, Calendar, AlertTriangle, User, Radio, RefreshCw, Layers, FileJson, FileText, Printer } from "lucide-react";
 import NorthIndianChart from "../NorthIndianChart";
 import SouthIndianChart from "../SouthIndianChart";
 import EastIndianChart from "../EastIndianChart";
@@ -11,6 +11,7 @@ import ChartInspectorModal, { InspectedItem } from "./ChartInspectorModal";
 import { calculateExtraDasha, calculateTajaka, calculateTransits } from "../ui/api";
 import { useToast } from "../../hooks/useToast";
 import { VARGA_INFO } from "../../lib/constants";
+import { downloadChartJson, downloadChartTxt, printChartPdf } from "../../lib/chartExport";
 import { COMMON_EXTRA_DASHA_SYSTEMS, DASHA_SYSTEM_GROUPS } from "../../lib/dashaSystems";
 import { formatDate, isCurrent } from "../../lib/helpers";
 
@@ -533,6 +534,43 @@ export default function ChartTab({ chartData }: ChartTabProps) {
                   </option>
                 ))}
               </select>
+
+              {/* Full Calculation Exporters (100% client-side, no API key required) */}
+              <div className="flex items-center gap-1" role="group" aria-label="Export calculations">
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadChartJson(chartData);
+                    showToast("Downloaded full chart JSON.", "success");
+                  }}
+                  className="px-2 py-1.5 rounded-lg border border-border/50 bg-card hover:bg-primary/10 text-muted-foreground hover:text-foreground font-heading text-[11px] flex items-center gap-1 cursor-pointer transition-all"
+                  title="Download complete raw calculations as JSON"
+                >
+                  <FileJson className="w-3.5 h-3.5" />
+                  <span>JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadChartTxt(chartData);
+                    showToast("Downloaded full chart TXT report.", "success");
+                  }}
+                  className="px-2 py-1.5 rounded-lg border border-border/50 bg-card hover:bg-primary/10 text-muted-foreground hover:text-foreground font-heading text-[11px] flex items-center gap-1 cursor-pointer transition-all"
+                  title="Download formatted JHora-style TXT report"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>TXT</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => printChartPdf(chartData)}
+                  className="px-2 py-1.5 rounded-lg border border-border/50 bg-card hover:bg-primary/10 text-muted-foreground hover:text-foreground font-heading text-[11px] flex items-center gap-1 cursor-pointer transition-all"
+                  title="Print or save complete calculations as PDF"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                </button>
+              </div>
             </div>
           </div>
 
