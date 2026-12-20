@@ -250,36 +250,55 @@ export default function YogaCards({ yogas, interpretations, className }: YogaCar
   if (!yogas || yogas.length === 0) return null;
 
   const resolvedYogas = yogas.map((yoga) => resolveYogaItem(yoga, interpretations));
+  const tierRank = (tier: string) => TIER_ORDER[tier] ?? 99;
   const requiredYogas = resolvedYogas
     .filter((item) => REQUIRED_TIERS.has(item.tier) && !item.isVariant)
-    .sort((a, b) => (TIER_ORDER[a.tier] ?? 99) - (TIER_ORDER[b.tier] ?? 99));
+    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+
+  // If a chart has no Raja/Mahapurusha/notable match, show the best available
+  // non-variant detections rather than an empty "0 Key Yogas" card.
+  const nonAfflictionFallback = resolvedYogas
+    .filter((item) => !item.isVariant && item.tier !== "affliction")
+    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+  const nonVariantFallback = resolvedYogas
+    .filter((item) => !item.isVariant)
+    .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+  const fallbackPool =
+    nonAfflictionFallback.length > 0
+      ? nonAfflictionFallback
+      : nonVariantFallback.length > 0
+        ? nonVariantFallback
+        : resolvedYogas.slice().sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
+  const usingFallback = requiredYogas.length === 0;
+  const displayYogas = usingFallback ? fallbackPool.slice(0, 4) : requiredYogas;
 
   const selected = selectedYoga ? resolveYogaItem(selectedYoga, interpretations) : null;
 
   return (
     <div className={className}>
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div>
-          <h3 className="text-primary font-heading gold-glow">Key Classical Yogas</h3>
-          <p className="text-xs text-muted-foreground font-serif">
-            Important classical planetary combinations detected in your chart. Minor and duplicate catalogue matches are hidden from this card view.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <span className="text-[10px] font-heading uppercase tracking-widest text-muted-foreground">
+          {usingFallback
+            ? "Top detected classical combinations for this chart"
+            : "Key classical combinations for this chart"}
+        </span>
         <span
           className="text-[10px] font-heading uppercase px-2.5 py-1 bg-primary/10 border border-primary/20 text-primary rounded-full whitespace-nowrap"
-          title={`${resolvedYogas.length} raw catalogue matches detected; only key combinations are shown.`}
+          title={`${resolvedYogas.length} raw catalogue matches detected; minor and duplicate matches are hidden from this card view.`}
         >
-          {requiredYogas.length} Key {requiredYogas.length === 1 ? "Yoga" : "Yogas"}
+          {usingFallback
+            ? `Top ${displayYogas.length} Detected`
+            : `${displayYogas.length} Key ${displayYogas.length === 1 ? "Yoga" : "Yogas"}`}
         </span>
       </div>
 
-      {requiredYogas.length === 0 ? (
+      {displayYogas.length === 0 ? (
         <div className="p-4 rounded-xl border border-border/30 bg-card/40 text-xs font-serif text-muted-foreground italic">
-          No major classical yoga combination is highlighted in this chart. Minor or duplicate catalogue matches are not shown here.
+          No classical yoga combination is highlighted for this chart.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {requiredYogas.map((item, i) => {
+          {displayYogas.map((item, i) => {
             const isBenefic = item.tier !== "affliction";
             return (
               <motion.div
