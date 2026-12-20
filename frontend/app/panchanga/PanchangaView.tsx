@@ -2568,10 +2568,22 @@ export default function PanchangaView() {
 								panchangData.karana?.is_fixed ??
 								FIXED_KARANAS.has(panchangData.karana?.name || "");
 
-							const brahmaMuhurtaDisplay =
-								panchangData.brahma_muhurta ||
-								panchangData.brahma_muhurat ||
-								"Pre-dawn";
+							const brahmaMuhurtaDisplay = (() => {
+								if (panchangData.brahma_muhurta || panchangData.brahma_muhurat) {
+									return panchangData.brahma_muhurta || panchangData.brahma_muhurat;
+								}
+								const sr = typeof panchangData.sunrise === "string" ? panchangData.sunrise : "";
+								const m = sr.match(/^(\d{1,2}):(\d{2})/);
+								if (m) {
+									const srMin = Number(m[1]) * 60 + Number(m[2]);
+									const fmt = (total: number) => {
+										const w = ((total % 1440) + 1440) % 1440;
+										return `${String(Math.floor(w / 60)).padStart(2, "0")}:${String(w % 60).padStart(2, "0")}`;
+									};
+									return `${fmt(srMin - 96)} - ${fmt(srMin - 48)}`;
+								}
+								return "Pre-dawn";
+							})();
 							const festivalDisplay =
 								panchangData.festival ||
 								(panchangData.vrats && panchangData.vrats.length > 0
@@ -2835,7 +2847,7 @@ export default function PanchangaView() {
 														</span>
 													</div>
 													<span className="font-heading text-xs font-bold text-destructive bg-card/60 px-2.5 py-1 rounded-lg border border-border/20 shrink-0">
-														{panchangData.yama_ganda || "Caution"}
+														{panchangData.yama_ganda || panchangData.yamagandam || panchangData.yamaganda || "Caution"}
 													</span>
 												</div>
 											</div>

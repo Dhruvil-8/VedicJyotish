@@ -1348,11 +1348,27 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
     if (!p.yamagandam && p.kaala_windows?.yamagandam) {
       p.yamagandam = fmtPair(p.kaala_windows.yamagandam);
     }
+    if (!p.yama_ganda && p.yamagandam) {
+      p.yama_ganda = p.yamagandam;
+    }
     if (!p.gulikai && p.kaala_windows?.gulikai) {
       p.gulikai = fmtPair(p.kaala_windows.gulikai);
     }
     if (!p.abhijit_muhurat && p.abhijit_muhurta) {
       p.abhijit_muhurat = fmtPair(p.abhijit_muhurta);
+    }
+    if (!p.brahma_muhurat && !p.brahma_muhurta && typeof p.sunrise === "string") {
+      const m = p.sunrise.match(/^(\d{1,2}):(\d{2})/);
+      if (m) {
+        const srMin = Number(m[1]) * 60 + Number(m[2]);
+        const fmtMin = (total: number) => {
+          const w = ((total % 1440) + 1440) % 1440;
+          return `${String(Math.floor(w / 60)).padStart(2, "0")}:${String(w % 60).padStart(2, "0")}`;
+        };
+        const bm = `${fmtMin(srMin - 96)} - ${fmtMin(srMin - 48)}`;
+        p.brahma_muhurat = bm;
+        p.brahma_muhurta = bm;
+      }
     }
     const parts = String(birth.date || "").split("/");
     const yr = parts.length === 3 ? Number(parts[2]) : new Date().getFullYear();
