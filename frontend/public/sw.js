@@ -1,4 +1,4 @@
-const CACHE_NAME = "vedic-jyotish-offline-v6";
+const CACHE_NAME = "vedic-jyotish-offline-v8";
 const PRECACHE_URLS = [
   "/",
   "/panchanga",

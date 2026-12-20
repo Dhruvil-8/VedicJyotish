@@ -1955,8 +1955,8 @@ export default function ChartTab({ chartData }: ChartTabProps) {
         {/* Yogas */}
         <Accordion
           id="yogas"
-          title="Auspicious Yogas"
-          explanation="Vedic planetary configurations forming special fortunes and life paths."
+          title="Key Classical Yogas"
+          explanation="Important classical planetary combinations detected in your chart; minor and duplicate catalogue matches are hidden from this view."
           icon={Sparkles}
           isOpen={expandedAccordions.yogas || false}
           onToggle={() => toggleAccordion("yogas")}

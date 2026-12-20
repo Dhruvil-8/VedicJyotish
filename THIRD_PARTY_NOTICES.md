@@ -12,7 +12,8 @@ FFI builds, so the attributions below apply to all platforms that consume it.
 - **Source**: [naturalstupid/PyJHora](https://github.com/naturalstupid/PyJHora),
   specifically the English language resources
   `src/jhora/lang/prediction_msgs_en.json`,
-  `src/jhora/lang/yoga_msgs_en.json` and
+  `src/jhora/lang/yoga_msgs_en.json`,
+  `src/jhora/lang/raja_yoga_msgs_en.json` and
   `src/jhora/lang/dosha_msgs_en.json`.
 - **Attribution**: "Jagannatha Hora" logic and resources by Sundar Sundaresan,
   © Open Astro Technologies, USA. PyJHora credits P. V. R. Narasimha Rao's book
@@ -31,7 +32,7 @@ FFI builds, so the attributions below apply to all platforms that consume it.
   - `janma_rasi` — `janma_raasi_1` Moon-sign general tendencies
     ("Mental Tendencies", "Physical Tendencies", "General Tendencies");
   - `yogas` — yoga formation rule and result text from `yoga_msgs_en.json`
-    (284 entries);
+    (284 classical entries) and `raja_yoga_msgs_en.json` (3 Raja Yoga entries);
   - `doshas` — dosha reference and house-specific text from
     `dosha_msgs_en.json`;
   - `_meta.caution` — PyJHora's `general_prediction_caution`.

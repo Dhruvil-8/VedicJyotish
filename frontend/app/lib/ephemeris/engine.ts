@@ -1380,16 +1380,27 @@ function normalizeChartForWeb(raw: any, birth: any, tz: number): any {
       p.shaka_samvat = mo >= 4 ? yr - 78 : yr - 79;
     }
   }
-  if (raw.yogas?.yogas_engine_raw?.classical_yogas && !Array.isArray(raw.yogas)) {
+  if (raw.yogas?.yogas_engine_raw && !Array.isArray(raw.yogas)) {
     raw.yogas_raw = raw.yogas;
-    raw.yogas = raw.yogas.yogas_engine_raw.classical_yogas.map((y: any) => ({
-      ...y,
-      raw_name: String(y.name || ""),
-      name: String(y.name || "Yoga")
-        .replace(/_/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase()),
-      description: Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : "",
-    }));
+    const yogaRaw = raw.yogas.yogas_engine_raw;
+    const classicalYogas = Array.isArray(yogaRaw.classical_yogas) ? yogaRaw.classical_yogas : [];
+    const rajaYogas = Array.isArray(yogaRaw.raja_yogas) ? yogaRaw.raja_yogas : [];
+    const seenYogaKeys = new Set<string>();
+    raw.yogas = [...classicalYogas, ...rajaYogas]
+      .filter((y: any) => {
+        const key = String(y?.name || "");
+        if (seenYogaKeys.has(key)) return false;
+        seenYogaKeys.add(key);
+        return true;
+      })
+      .map((y: any) => ({
+        ...y,
+        raw_name: String(y.name || ""),
+        name: String(y.name || "Yoga")
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase()),
+        description: Array.isArray(y.planets) ? `Planets: ${y.planets.join(", ")}` : "",
+      }));
   }
   if (Array.isArray(raw.vimshottari_timeline)) {
     // The engine omits the final Mahadasha's end date; derive it from the
