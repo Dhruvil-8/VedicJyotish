@@ -2396,6 +2396,8 @@ export default function ChartTab({ chartData }: ChartTabProps) {
       <ChartInspectorModal
         item={inspectedItem}
         onClose={() => setInspectedItem(null)}
+        interpretations={chartData?.interpretations}
+        varga={selectedVarga}
       />
     </div>
   );
