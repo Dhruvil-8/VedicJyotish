@@ -1,4 +1,5 @@
 import { sanitizeChartForAi } from "../components/ui/api";
+import { buildChartTxtReport } from "./chartExport";
 
 function parseDashaDate(s?: string): Date | null {
   if (!s) return null;
@@ -598,10 +599,15 @@ export function buildExternalLlmPrompt(chart: any, question?: string): string {
       : "Please provide a holistic analysis covering personality, career, relationships, wealth, health indicators, and current Dasha timing.";
 
   const ayanamsa = chart?.profile?.ayanamsa || "Lahiri";
+  const sanitized = sanitizeChartForAi(chart || {});
+  const fullSheet = buildChartTxtReport(sanitized, chart?.live_transits || chart?.transits);
   return [
     `You are an expert Parashari Vedic Astrologer (Jyotishi). Analyze the following astronomically verified birth chart (${ayanamsa} Ayanamsa, Swiss Ephemeris via Rust jyotish engine).`,
     "",
     contextText,
+    "",
+    "### Full Calculation Sheet (All 24 Vargas, Ashtakavarga BAV/SAV, Shadbala, Sphutas, Transits)",
+    fullSheet,
     "",
     "### Question",
     q,
