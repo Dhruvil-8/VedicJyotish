@@ -937,7 +937,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('jyotish_wasm_bg.wasm', import.meta.url);
+        throw new Error('jyotish_wasm_bg.wasm path must be supplied explicitly');
     }
     const imports = __wbg_get_imports();
 

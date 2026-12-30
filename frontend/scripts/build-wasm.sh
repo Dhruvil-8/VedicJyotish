@@ -41,6 +41,26 @@ wasm-bindgen \
   --out-name jyotish_wasm \
   "$ENGINE_REPO/target/wasm32-unknown-unknown/release/jyotish_wasm.wasm"
 
+# Remove wasm-bindgen's default `new URL('jyotish_wasm_bg.wasm', import.meta.url)`
+# fallback. This app always passes an explicit URL/module (browser
+# `/jyotish_wasm_bg.wasm`, Edge fetch from request origin, or precompiled module),
+# and the default reference makes Next/Vercel bundle a second 2.4 MB copy into
+# the Edge function (exceeding the 1 MB limit).
+python3 - "$OUT_TMP/jyotish_wasm.js" <<'WASM_PATCH'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+old = """    if (module_or_path === undefined) {
+        module_or_path = new URL('jyotish_wasm_bg.wasm', import.meta.url);
+    }"""
+new = """    if (module_or_path === undefined) {
+        throw new Error('jyotish_wasm_bg.wasm path must be supplied explicitly');
+    }"""
+if old not in s:
+    raise SystemExit("expected wasm-bindgen default init block not found")
+p.write_text(s.replace(old, new, 1))
+WASM_PATCH
+
 # Runtime loads /jyotish_wasm_bg.wasm from public/; the lib copy must stay identical.
 cp "$OUT_TMP/jyotish_wasm_bg.wasm" "$FRONTEND_DIR/public/jyotish_wasm_bg.wasm"
 cp "$OUT_TMP/jyotish_wasm_bg.wasm" "$FRONTEND_DIR/app/lib/wasm/jyotish_wasm_bg.wasm"
