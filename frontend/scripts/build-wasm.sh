@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rebuild the vedic_wasm engine from Rust source and refresh committed copies.
+# Rebuild the jyotish_wasm engine from the sibling vedic-jyotish repo and
+# refresh committed copies in this web app.
 #
 # Swiss Ephemeris (public/swisseph.wasm + app/lib/ephemeris/swisseph.js) was
 # produced with Emscripten from the C library; the original emcc version/flags
@@ -7,26 +8,47 @@
 # Before rebuilding it, capture the exact emcc invocation here and pin versions.
 #
 # Usage:  bash frontend/scripts/build-wasm.sh
-# Prereqs: rustup target add wasm32-unknown-unknown, cargo install wasm-pack
+# Prereqs: rustup target add wasm32-unknown-unknown
+#          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+# Env:     ENGINE_REPO=/path/to/vedic-jyotish (default: ../vedic-jyotish)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 FRONTEND_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$FRONTEND_DIR/.." && pwd)"
-CRATE_DIR="$REPO_ROOT/backend_rust/crates/vedic_wasm"
+ENGINE_REPO="${ENGINE_REPO:-$REPO_ROOT/../vedic-jyotish}"
 OUT_TMP="$(mktemp -d)"
 trap 'rm -rf "$OUT_TMP"' EXIT
 
-command -v wasm-pack >/dev/null || { echo "wasm-pack not found: cargo install wasm-pack" >&2; exit 1; }
+[[ -f "$ENGINE_REPO/Cargo.toml" ]] || {
+  echo "engine repo not found at $ENGINE_REPO (set ENGINE_REPO)" >&2
+  exit 1
+}
+command -v wasm-bindgen >/dev/null || {
+  echo "wasm-bindgen not found: cargo install wasm-bindgen-cli --version 0.2.130 --locked" >&2
+  exit 1
+}
 
-wasm-pack build "$CRATE_DIR" --target web --out-dir "$OUT_TMP/pkg" --out-name vedic_wasm
+cargo build \
+  --manifest-path "$ENGINE_REPO/Cargo.toml" \
+  --release --locked \
+  -p jyotish-wasm \
+  --target wasm32-unknown-unknown
 
-# Runtime loads /vedic_wasm_bg.wasm from public/; the lib copy must stay identical.
-cp "$OUT_TMP/pkg/vedic_wasm_bg.wasm" "$FRONTEND_DIR/public/vedic_wasm_bg.wasm"
-cp "$OUT_TMP/pkg/vedic_wasm_bg.wasm" "$FRONTEND_DIR/app/lib/wasm/vedic_wasm_bg.wasm"
-cp "$OUT_TMP/pkg/vedic_wasm.js" "$FRONTEND_DIR/app/lib/wasm/vedic_wasm.js"
-cp "$OUT_TMP/pkg/vedic_wasm.d.ts" "$FRONTEND_DIR/app/lib/wasm/vedic_wasm.d.ts" 2>/dev/null || true
+wasm-bindgen \
+  --target web \
+  --out-dir "$OUT_TMP" \
+  --out-name jyotish_wasm \
+  "$ENGINE_REPO/target/wasm32-unknown-unknown/release/jyotish_wasm.wasm"
 
-echo "Rebuilt vedic_wasm. Now verify and refresh pins:"
+# Runtime loads /jyotish_wasm_bg.wasm from public/; the lib copy must stay identical.
+cp "$OUT_TMP/jyotish_wasm_bg.wasm" "$FRONTEND_DIR/public/jyotish_wasm_bg.wasm"
+cp "$OUT_TMP/jyotish_wasm_bg.wasm" "$FRONTEND_DIR/app/lib/wasm/jyotish_wasm_bg.wasm"
+cp "$OUT_TMP/jyotish_wasm.js" "$FRONTEND_DIR/app/lib/wasm/jyotish_wasm.js"
+cp "$OUT_TMP/jyotish_wasm.d.ts" "$FRONTEND_DIR/app/lib/wasm/jyotish_wasm.d.ts"
+cp "$OUT_TMP/jyotish_wasm_bg.wasm.d.ts" "$FRONTEND_DIR/app/lib/wasm/jyotish_wasm_bg.wasm.d.ts"
+
+echo "Rebuilt jyotish_wasm. Now verify and refresh pins:"
 echo "  bun frontend/scripts/verify-wasm-hashes.mjs   # expected to FAIL on new hashes"
 echo "  # review the rebuilt output, then update frontend/wasm.sha256"
+echo "  # and bump CACHE_NAME in frontend/public/sw.js"
