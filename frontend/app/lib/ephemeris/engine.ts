@@ -1838,6 +1838,28 @@ export async function computeClientChart(data: any): Promise<any> {
   const req = buildEngineReq(data.date, data.time, data.city || "Custom", lat, lon, tz, profile);
   const raw = JSON.parse(engine.chartComplete(JSON.stringify(req)));
 
+  // Public web UI shows civil/almanac sunrise/sunset (upper limb + refraction),
+  // whereas chartComplete's embedded panchanga defaults to the PyJHora/Hindu
+  // centre-horizon convention for engine parity. Replace the displayed
+  // panchanga with the apparent-mode result so sunrise/sunset and derived
+  // windows match standard almanac times.
+  try {
+    const apparentPan = JSON.parse(
+      engine.panchanga(
+        JSON.stringify({
+          date: toEngineDate(data.date),
+          time: String(data.time || "12:00"),
+          lat,
+          lon,
+          timezone_offset_hours: tz,
+          place_name: data.city || "Custom",
+          rise_set_mode: "apparent",
+        }),
+      ),
+    );
+    if (apparentPan && apparentPan.tithi) raw.panchanga = apparentPan;
+  } catch {}
+
   // D2 Hora method option: chartComplete defaults to traditional Parashara
   // Le/Cn (method 2); method 1 is Uma Shambhu parivritti.
   if (Number(profile.d2_method) === 1) {
@@ -2030,6 +2052,7 @@ export async function computeClientMuhurtha(payload: any): Promise<any> {
     direction: payload.direction || undefined,
     birth_moon_nakshatra: payload.birth_moon_nakshatra || undefined,
     birth_moon_sign: payload.birth_moon_sign || undefined,
+    rise_set_mode: payload.rise_set_mode || "apparent",
   };
   return JSON.parse(engine.muhurthaEvaluate(JSON.stringify(req)));
 }
@@ -2411,6 +2434,7 @@ export async function computeClientCalendar(payload: {
     timezone_offset_hours: tz,
     tradition: payload.tradition || "gujarat",
     view_mode: payload.view_mode || "lunar",
+    rise_set_mode: "apparent",
     lunar_masa: payload.lunar_masa ?? undefined,
     masa_type: payload.masa_type ?? undefined,
     is_adhik: payload.is_adhik ?? undefined,
